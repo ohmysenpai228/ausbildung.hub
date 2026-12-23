@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AusbildungHub — Единый поиск Аусбильдунга в Германии</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="shortcut icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="apple-touch-icon" href="favicon.svg" />
+  <meta name="theme-color" id="themeColorMeta" content="#1D4ED8" />
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('ausbildunghub_theme_v1');
+        if (t === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <img class="brand-mark" src="favicon.svg" alt="AusbildungHub" width="38" height="38" />
+        <div>
+          <div class="brand-title">AusbildungHub</div>
+          <div class="brand-sub">Все сайты Аусбильдунга Германии в одном окне</div>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div id="modePill" class="status-pill">
+          <span class="status-dot"></span>
+          <span id="modeText">Подключение…</span>
+        </div>
+        <button id="themeToggleBtn" class="btn btn-sm" type="button" title="Переключить тему (светлая / тёмная)">
+          🌙 Тёмная
+        </button>
+        <button id="savedViewBtn" class="btn btn-sm" type="button" title="Показать сохранённые и отправленные">
+          ★ Мой список <span id="savedCountBadge" class="badge-count">0</span>
+        </button>
+        <button id="exportCsvBtn" class="btn btn-sm" type="button" title="Скачать таблицу фирм, получателей и почт (CSV для Excel)">
+          ⬇ Экспорт CSV
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div class="hero-card">
+        <div class="hero-head">
+          <div>
+            <h1>Поиск Аусбильдунга с готовыми контактами и почтой</h1>
+            <p class="hero-lead">Объединяет Arbeitsagentur, Ausbildung.de, Azubiyo, AUBI-plus, IHK, HWK, dein-ausbildungsplatz.de, Ausbildung.nrw, Studyflix, Azubi.de, StepStone, Indeed и Arbeitnow — сразу показывает <strong>фирму</strong>, <strong>кому отправлять</strong>, <strong>e-mail</strong>, <strong>дату загрузки</strong> и <strong>краткое описание</strong>.</p>
+          </div>
+        </div>
+
+        <form id="searchForm" class="search-form">
+          <div class="field">
+            <span class="field-icon">🔍</span>
+            <input id="wasInput" class="input" type="text" placeholder="Профессия (по-немецки или по-русски: повар, IT, Pflege…)" value="Fachinformatiker" autocomplete="off" aria-autocomplete="list" aria-expanded="false" />
+            <button id="wasClearBtn" class="input-clear-btn" type="button" title="Очистить профессию" aria-label="Очистить профессию">✕</button>
+            <div id="wasDropdown" class="autocomplete-dropdown" role="listbox"></div>
+          </div>
+          <div class="field">
+            <span class="field-icon">📍</span>
+            <input id="woInput" class="input" type="text" placeholder="Город или индекс PLZ (Berlin, Мюнхен, 10115…)" value="Berlin" autocomplete="off" aria-autocomplete="list" aria-expanded="false" />
+            <button id="woClearBtn" class="input-clear-btn" type="button" title="Очистить город" aria-label="Очистить город">✕</button>
+            <div id="woDropdown" class="autocomplete-dropdown" role="listbox"></div>
+          </div>
+          <div class="field">
+            <select id="radiusSelect" class="select" aria-label="Радиус поиска">
+              <option value="25" selected>Радиус 25 км</option>
+              <option value="10">Радиус 10 км</option>
+              <option value="50">Радиус 50 км</option>
+              <option value="100">Радиус 100 км</option>
+              <option value="0">Вся Германия</option>
+            </select>
+          </div>
+          <button id="searchBtn" class="btn btn-primary search-btn" type="submit">Найти везде</button>
+        </form>
+
+        <div class="quick-chips-row" id="professionChips">
+          <span class="quick-label">Популярные:</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="portals-section">
+      <div class="portals-box">
+        <div class="portals-header">
+          <div class="portals-title">
+            <span>🌐 Все 14 порталов Аусбильдунга</span>
+            <span class="portals-hint">Кликните по любому сайту — откроется поиск по вашему текущему запросу</span>
+          </div>
+        </div>
+        <div id="portalsGrid" class="portals-grid"></div>
+      </div>
+    </section>
+
+    <div id="demoBanner" class="notice-banner" style="display: none;">
+      <div>
+        <strong>Демо-режим (открыт локальный файл):</strong> показаны примеры реальных вакансий и работают прямые ссылки на все 14 порталов. Чтобы включить <strong>живой поиск по всей базе Германии + автоизвлечение E-mail</strong>, запустите <code>start.bat</code> в папке сайта.
+      </div>
+      <button id="retryLiveBtn" class="btn btn-xs" type="button">Проверить сервер</button>
+    </div>
+
+    <section>
+      <div class="results-toolbar">
+        <div class="results-stats">
+          <span id="resultsCount" class="results-count">Загрузка вакансий…</span>
+          <span id="enrichStatus" class="enrich-status" style="display: none;"></span>
+        </div>
+
+        <div class="toolbar-controls">
+          <label class="toggle-label" id="onlyEmailWrap">
+            <input type="checkbox" id="onlyEmailToggle" />
+            <span>✉️ Только с E-mail</span>
+          </label>
+          <label class="toggle-label" id="onlySalaryWrap">
+            <input type="checkbox" id="onlySalaryToggle" />
+            <span>💶 С зарплатой</span>
+          </label>
+          <select id="sortSelect" class="sort-select" aria-label="Сортировка">
+            <option value="email_first">Сначала с E-mail</option>
+            <option value="newest">Сначала свежие</option>
+            <option value="salary_desc">Высокая зарплата</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="sourceFilterBar" class="source-filter-bar"></div>
+
+      <div id="cardsGrid" class="cards-grid"></div>
+
+      <div id="emptyState" class="empty-state" style="display: none;">
+        <h3 id="emptyTitle">Ничего не найдено по текущим фильтрам</h3>
+        <p id="emptyDesc">Попробуйте убрать фильтр «Только с E-mail», увеличить радиус поиска или открыть запрос напрямую на порталах выше.</p>
+        <button id="resetFiltersBtn" class="btn btn-primary btn-sm" type="button">Сбросить фильтры</button>
+      </div>
+
+      <div id="paginationBar" class="pagination" style="display: none;">
+        <button id="prevPageBtn" class="btn btn-sm" type="button">← Назад</button>
+        <span id="pageIndicator" style="font-size: 13.5px; font-weight: 600; color: var(--ink-secondary);">Страница 1</span>
+        <button id="nextPageBtn" class="btn btn-sm" type="button">Вперёд →</button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div class="footer-author">
+        <span>Сделано <strong>yumikov</strong> для бесплатного пользования, по вопросам и ошибкам в тг:</span>
+        <a class="tg-link" href="https://t.me/hahaexcellent" target="_blank" rel="noopener noreferrer" title="Написать в Telegram (@hahaexcellent)" aria-label="Telegram @hahaexcellent">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
+            <path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/>
+          </svg>
+        </a>
+      </div>
+      <div>Данные: Bundesagentur für Arbeit, партнёрские порталы и Arbeitnow.</div>
+    </div>
+  </footer>
+
+  <div id="detailModal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal">
+      <div class="modal-header">
+        <div>
+          <h2 id="detailModalTitle" class="modal-title">Вакансия</h2>
+          <div id="detailModalSub" style="font-size: 13px; color: var(--ink-muted); margin-top: 3px;"></div>
+        </div>
+        <button class="btn btn-ghost btn-sm" id="closeDetailModal" type="button">✕</button>
+      </div>
+      <div id="detailModalBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <div id="emailModal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title">✉️ Готовое письмо (Bewerbung)</h2>
+          <div id="emailModalSub" style="font-size: 13px; color: var(--ink-muted); margin-top: 3px;"></div>
+        </div>
+        <button class="btn btn-ghost btn-sm" id="closeEmailModal" type="button">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="emailModalRecipientCard" class="contact-box has-email"></div>
+
+        <div>
+          <div class="modal-section-title">Тема письма (Betreff)</div>
+          <input id="emailSubjectInput" class="template-subject-input" type="text" />
+
+          <div class="modal-section-title">Текст письма на немецком (можно отредактировать)</div>
+          <textarea id="emailBodyTextarea" class="email-template-box"></textarea>
+        </div>
+
+        <div style="display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end;">
+          <button id="copyEmailFullBtn" class="btn btn-sm" type="button">📋 Скопировать текст</button>
+          <a id="openMailtoBtn" class="btn btn-emerald btn-sm" href="#">✉️ Открыть в почте</a>
+          <button id="markAppliedFromModalBtn" class="btn btn-primary btn-sm" type="button">✓ Отметить «Отправлено»</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="portals.js"></script>
+  <script src="suggestions.js"></script>
+  <script src="extractor.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
