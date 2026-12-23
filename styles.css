@@ -167,6 +167,45 @@ button, input, select {
 .status-pill.live .status-dot {
   background: #10B981;
   box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.22);
+  animation: livePulse 2.2s ease-in-out infinite;
+}
+
+@keyframes livePulse {
+  0%, 100% { box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.22); }
+  50% { box-shadow: 0 0 0 6px rgba(16, 185, 129, 0.04); }
+}
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes modalPopIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes dropdownIn {
+  from {
+    opacity: 0;
+    transform: translateY(-5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .status-pill.demo {
@@ -232,6 +271,11 @@ button, input, select {
   background: var(--surface-alt);
   border-color: #B8B2A2;
   text-decoration: none;
+  transform: translateY(-1px);
+}
+
+.btn:active {
+  transform: translateY(0) scale(0.98);
 }
 
 .btn-primary {
@@ -304,6 +348,7 @@ button, input, select {
   border-radius: var(--radius-lg);
   padding: 24px 26px 20px;
   box-shadow: var(--shadow-sm);
+  animation: fadeInUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .hero-head {
@@ -412,6 +457,7 @@ button, input, select {
 
 .autocomplete-dropdown.open {
   display: block;
+  animation: dropdownIn 0.16s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .ac-header {
@@ -736,6 +782,60 @@ button, input, select {
   font-weight: 600;
   color: var(--ink);
   cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.sort-select:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.12);
+}
+
+.page-size-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.page-size-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.filters-panel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 11px 14px;
+  margin-bottom: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+}
+
+.duales-pill.checked {
+  background: #F5F3FF;
+  border-color: #C4B5FD;
+  color: #6D28D9;
+}
+
+.duales-pill input {
+  accent-color: #7C3AED;
+}
+
+.filter-select {
+  height: 34px;
+  font-size: 12.8px;
+}
+
+.filter-select.active-filter {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .source-filter-bar {
@@ -762,16 +862,48 @@ button, input, select {
   flex-direction: column;
   gap: 13px;
   box-shadow: var(--shadow-sm);
-  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+  transition: border-color 0.18s ease, box-shadow 0.2s ease, transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: fadeInUp 0.34s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .card:hover {
   border-color: var(--border-strong);
   box-shadow: var(--shadow-md);
+  transform: translateY(-2px);
 }
 
 .card.is-applied {
   border-left: 4px solid #10B981;
+}
+
+.card.is-suspicious {
+  border-color: #FCA5A5;
+  border-left: 4px solid #DC2626;
+  background: linear-gradient(180deg, #FFFBFB 0%, var(--surface) 24%);
+}
+
+.duales-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #F5F3FF;
+  border: 1px solid #DDD6FE;
+  color: #6D28D9;
+}
+
+.suspicious-banner {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 11px;
+  border-radius: 9px;
+  background: #FEF2F2;
+  border: 1px solid #FECACA;
+  color: #B91C1C;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.35;
 }
 
 .card-top {
@@ -1108,6 +1240,10 @@ button, input, select {
   display: flex;
 }
 
+.modal-backdrop.open .modal {
+  animation: modalPopIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
 .modal {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -1160,6 +1296,10 @@ button, input, select {
 
 .map-dot.site {
   background: #1D4ED8;
+}
+
+.map-dot.outdated {
+  background: #DC2626;
 }
 
 .map-canvas {
@@ -1568,6 +1708,38 @@ button, input, select {
 
 [data-theme="dark"] .map-canvas .leaflet-tile-pane {
   filter: invert(92%) hue-rotate(180deg) brightness(92%) contrast(88%);
+}
+
+[data-theme="dark"] .card.is-suspicious {
+  border-color: rgba(248, 113, 113, 0.45);
+  border-left-color: #EF4444;
+  background: linear-gradient(180deg, rgba(220, 38, 38, 0.1) 0%, var(--surface) 28%);
+}
+
+[data-theme="dark"] .suspicious-banner {
+  background: rgba(220, 38, 38, 0.16);
+  border-color: rgba(248, 113, 113, 0.38);
+  color: #FCA5A5;
+}
+
+[data-theme="dark"] .duales-pill.checked,
+[data-theme="dark"] .duales-badge {
+  background: rgba(139, 92, 246, 0.18);
+  border-color: rgba(167, 139, 250, 0.4);
+  color: #C4B5FD;
+}
+
+[data-theme="dark"] .filter-select.active-filter {
+  background: rgba(59, 130, 246, 0.18);
+  border-color: #3B82F6;
+  color: #93C5FD;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 @media (max-width: 960px) {

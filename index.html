@@ -66,7 +66,7 @@
         <form id="searchForm" class="search-form">
           <div class="field">
             <span class="field-icon">🔍</span>
-            <input id="wasInput" class="input" type="text" placeholder="Профессия…" value="Fachinformatiker" autocomplete="off" aria-autocomplete="list" aria-expanded="false" />
+            <input id="wasInput" class="input" type="text" placeholder="Профессия…" value="" autocomplete="off" aria-autocomplete="list" aria-expanded="false" />
             <button id="wasClearBtn" class="input-clear-btn" type="button" aria-label="Clear">✕</button>
             <div id="wasDropdown" class="autocomplete-dropdown" role="listbox"></div>
           </div>
@@ -120,20 +120,65 @@
 
         <div class="toolbar-controls">
           <button id="openMapBtn" class="btn btn-primary btn-sm" type="button">🗺 На карте</button>
-          <label class="toggle-label" id="onlyEmailWrap">
-            <input type="checkbox" id="onlyEmailToggle" />
-            <span id="onlyEmailLabel">✉️ Только с E-mail</span>
-          </label>
-          <label class="toggle-label" id="onlySalaryWrap">
-            <input type="checkbox" id="onlySalaryToggle" />
-            <span id="onlySalaryLabel">💶 С зарплатой</span>
-          </label>
+          <div class="page-size-wrap">
+            <span id="perPageLabel" class="page-size-label">На странице / карте:</span>
+            <select id="pageSizeSelect" class="sort-select" aria-label="Items per page">
+              <option value="10">10</option>
+              <option value="20" selected>20</option>
+              <option value="40">40</option>
+              <option value="60">60</option>
+              <option value="80">80</option>
+              <option value="100">100</option>
+            </select>
+          </div>
           <select id="sortSelect" class="sort-select" aria-label="Sort">
             <option value="email_first">Сначала с E-mail</option>
             <option value="newest">Сначала свежие</option>
             <option value="salary_desc">Высокая зарплата</option>
           </select>
         </div>
+      </div>
+
+      <div class="filters-panel">
+        <label class="toggle-label" id="onlyEmailWrap">
+          <input type="checkbox" id="onlyEmailToggle" />
+          <span id="onlyEmailLabel">✉️ Только с E-mail</span>
+        </label>
+        <label class="toggle-label" id="onlySalaryWrap">
+          <input type="checkbox" id="onlySalaryToggle" />
+          <span id="onlySalaryLabel">💶 С зарплатой</span>
+        </label>
+        <label class="toggle-label duales-pill checked" id="showDualesWrap">
+          <input type="checkbox" id="showDualesToggle" checked />
+          <span id="showDualesLabel">🎓 Duales Studium</span>
+        </label>
+        <label class="toggle-label" id="hideOutdatedWrap">
+          <input type="checkbox" id="hideOutdatedToggle" />
+          <span id="hideOutdatedLabel">🛡️ Скрыть устаревшие</span>
+        </label>
+
+        <select id="germanFilterSelect" class="sort-select filter-select" aria-label="German level">
+          <option value="any">🇩🇪 Немецкий: любой</option>
+          <option value="b1">🇩🇪 Немецкий: A2 / B1</option>
+          <option value="b2">🇩🇪 Немецкий: B2</option>
+          <option value="c1">🇩🇪 Немецкий: C1 / C2</option>
+          <option value="none">🇩🇪 Немецкий: не указан</option>
+        </select>
+
+        <select id="englishFilterSelect" class="sort-select filter-select" aria-label="English level">
+          <option value="any">🇬🇧 Английский: любой</option>
+          <option value="required">🇬🇧 Английский: указан</option>
+          <option value="not_required">🇬🇧 Английский: не требуется</option>
+        </select>
+
+        <select id="schoolFilterSelect" class="sort-select filter-select" aria-label="School degree">
+          <option value="any">🎓 Школа: любая</option>
+          <option value="HAUPTSCHULABSCHLUSS">🎓 Hauptschule</option>
+          <option value="MITTLERE_REIFE_MITTLERER_BILDUNGSABSCHLUSS">🎓 Mittlere Reife</option>
+          <option value="FACHHOCHSCHULREIFE">🎓 Fachhochschulreife</option>
+          <option value="ABITUR_ALLGEMEINE_HOCHSCHULREIFE">🎓 Abitur</option>
+          <option value="NONE">🎓 Школа: не указана</option>
+        </select>
       </div>
 
       <div id="sourceFilterBar" class="source-filter-bar"></div>
@@ -222,6 +267,7 @@
       <div class="map-legend-bar">
         <span class="map-legend-item"><span class="map-dot email"></span><span id="mapLegendEmail">Есть прямой E-mail</span></span>
         <span class="map-legend-item"><span class="map-dot site"></span><span id="mapLegendSite">Отклик через сайт</span></span>
+        <span class="map-legend-item"><span class="map-dot outdated"></span><span id="mapLegendOutdated">Возможно устаревшее</span></span>
       </div>
       <div id="vacanciesMap" class="map-canvas"></div>
     </div>

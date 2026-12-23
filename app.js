@@ -11,7 +11,7 @@
 
   const state = {
     mode: 'checking',
-    was: 'Fachinformatiker',
+    was: '',
     wo: 'Berlin',
     radius: '25',
     page: 1,
@@ -21,6 +21,11 @@
     activeSource: 'all',
     onlyEmail: false,
     onlySalary: false,
+    showDuales: true,
+    hideOutdated: false,
+    germanFilter: 'any',
+    englishFilter: 'any',
+    schoolFilter: 'any',
     sortBy: 'email_first',
     showingSavedOnly: false,
     savedMap: loadStorage(STORAGE_SAVED),
@@ -68,12 +73,23 @@
     resultsCount: document.getElementById('resultsCount'),
     enrichStatus: document.getElementById('enrichStatus'),
     openMapBtn: document.getElementById('openMapBtn'),
+    perPageLabel: document.getElementById('perPageLabel'),
+    pageSizeSelect: document.getElementById('pageSizeSelect'),
     onlyEmailToggle: document.getElementById('onlyEmailToggle'),
     onlyEmailLabel: document.getElementById('onlyEmailLabel'),
     onlyEmailWrap: document.getElementById('onlyEmailWrap'),
     onlySalaryToggle: document.getElementById('onlySalaryToggle'),
     onlySalaryLabel: document.getElementById('onlySalaryLabel'),
     onlySalaryWrap: document.getElementById('onlySalaryWrap'),
+    showDualesToggle: document.getElementById('showDualesToggle'),
+    showDualesLabel: document.getElementById('showDualesLabel'),
+    showDualesWrap: document.getElementById('showDualesWrap'),
+    hideOutdatedToggle: document.getElementById('hideOutdatedToggle'),
+    hideOutdatedLabel: document.getElementById('hideOutdatedLabel'),
+    hideOutdatedWrap: document.getElementById('hideOutdatedWrap'),
+    germanFilterSelect: document.getElementById('germanFilterSelect'),
+    englishFilterSelect: document.getElementById('englishFilterSelect'),
+    schoolFilterSelect: document.getElementById('schoolFilterSelect'),
     sortSelect: document.getElementById('sortSelect'),
     sourceFilterBar: document.getElementById('sourceFilterBar'),
     cardsGrid: document.getElementById('cardsGrid'),
@@ -109,6 +125,7 @@
     mapModalSub: document.getElementById('mapModalSub'),
     mapLegendEmail: document.getElementById('mapLegendEmail'),
     mapLegendSite: document.getElementById('mapLegendSite'),
+    mapLegendOutdated: document.getElementById('mapLegendOutdated'),
     vacanciesMap: document.getElementById('vacanciesMap'),
     closeMapModal: document.getElementById('closeMapModal'),
     toast: document.getElementById('toast')
@@ -209,6 +226,9 @@
     el.portalsHint.textContent = t('portalsHint');
     el.onlyEmailLabel.textContent = t('onlyEmail');
     el.onlySalaryLabel.textContent = t('onlySalary');
+    el.showDualesLabel.textContent = t('showDuales');
+    el.hideOutdatedLabel.textContent = t('hideOutdated');
+    el.perPageLabel.textContent = t('perPageLabel');
     el.resetFiltersBtn.textContent = t('resetFilters');
     el.prevPageBtn.textContent = t('prevPage');
     el.nextPageBtn.textContent = t('nextPage');
@@ -223,6 +243,32 @@
     el.mapModalTitle.textContent = t('mapModalTitle');
     el.mapLegendEmail.textContent = t('mapLegendEmail');
     el.mapLegendSite.textContent = t('mapLegendSite');
+    if (el.mapLegendOutdated) el.mapLegendOutdated.textContent = t('mapLegendOutdated');
+
+    const deLabels = { any: t('filterGermanAny'), b1: t('filterGermanB1'), b2: t('filterGermanB2'), c1: t('filterGermanC1'), none: t('filterGermanNone') };
+    for (let i = 0; i < el.germanFilterSelect.options.length; i++) {
+      const o = el.germanFilterSelect.options[i];
+      if (deLabels[o.value]) o.textContent = deLabels[o.value];
+    }
+
+    const enLabels = { any: t('filterEnglishAny'), required: t('filterEnglishReq'), not_required: t('filterEnglishNo') };
+    for (let i = 0; i < el.englishFilterSelect.options.length; i++) {
+      const o = el.englishFilterSelect.options[i];
+      if (enLabels[o.value]) o.textContent = enLabels[o.value];
+    }
+
+    const scLabels = {
+      any: t('filterSchoolAny'),
+      HAUPTSCHULABSCHLUSS: t('filterSchoolHaupt'),
+      MITTLERE_REIFE_MITTLERER_BILDUNGSABSCHLUSS: t('filterSchoolMittel'),
+      FACHHOCHSCHULREIFE: t('filterSchoolFhr'),
+      ABITUR_ALLGEMEINE_HOCHSCHULREIFE: t('filterSchoolAbitur'),
+      NONE: t('filterSchoolNone')
+    };
+    for (let i = 0; i < el.schoolFilterSelect.options.length; i++) {
+      const o = el.schoolFilterSelect.options[i];
+      if (scLabels[o.value]) o.textContent = scLabels[o.value];
+    }
 
     const radOpts = el.radiusSelect.options;
     const radLabels = { '25': t('radius25'), '10': t('radius10'), '50': t('radius50'), '100': t('radius100'), '0': t('radiusAll') };
@@ -459,6 +505,7 @@
       id: 'ba_' + refnr,
       origin: 'ba',
       refnr,
+      isDualesStudium: window.AusbildungExtractor.detectDualesStudium(raw, raw.stellenangebotsTitel),
       title: raw.stellenangebotsTitel || raw.hauptberuf || 'Ausbildung',
       profession: raw.hauptberuf || '',
       company,
@@ -520,6 +567,7 @@
       id: 'an_' + (raw.slug || Math.random().toString(36).slice(2)),
       origin: 'arbeitnow',
       refnr: raw.slug || '',
+      isDualesStudium: window.AusbildungExtractor.detectDualesStudium(null, raw.title),
       title: raw.title || 'Ausbildung',
       profession: (raw.tags && raw.tags.join(', ')) || 'Ausbildung',
       company: raw.company_name || '—',
@@ -673,7 +721,7 @@
     state.enrichingCount = baJobs.length;
     updateEnrichBanner();
 
-    const chunkSize = 10;
+    const chunkSize = 12;
     for (let i = 0; i < baJobs.length; i += chunkSize) {
       if (token !== state.searchToken) return;
       const chunk = baJobs.slice(i, i + chunkSize);
@@ -779,6 +827,35 @@
     }
     if (state.onlySalary) {
       list = list.filter(v => Boolean(v.salary1 || v.salary2 || v.salary3));
+    }
+    if (!state.showDuales) {
+      list = list.filter(v => !v.isDualesStudium);
+    }
+    if (state.hideOutdated) {
+      list = list.filter(v => !window.AusbildungExtractor.checkVacancyValidity(v).isSuspicious);
+    }
+    if (state.germanFilter !== 'any') {
+      list = list.filter(v => {
+        const code = (v.contact && v.contact.germanCode) || null;
+        if (state.germanFilter === 'none') return !code;
+        if (state.germanFilter === 'b1') return code === 'A2' || code === 'B1';
+        if (state.germanFilter === 'b2') return code === 'B2';
+        if (state.germanFilter === 'c1') return code === 'C1' || code === 'C2';
+        return true;
+      });
+    }
+    if (state.englishFilter !== 'any') {
+      list = list.filter(v => {
+        const req = Boolean(v.contact && v.contact.englishRequired);
+        return state.englishFilter === 'required' ? req : !req;
+      });
+    }
+    if (state.schoolFilter !== 'any') {
+      list = list.filter(v => {
+        const deg = (v.contact && v.contact.degreeCode) || null;
+        if (state.schoolFilter === 'NONE') return !deg || deg === 'KEINE_ANGABE' || deg === 'NICHT_RELEVANT';
+        return deg === state.schoolFilter;
+      });
     }
 
     if (state.sortBy === 'email_first') {
@@ -888,7 +965,7 @@
     }
 
     el.emptyState.style.display = 'none';
-    el.cardsGrid.innerHTML = filtered.map(renderCardHtml).join('');
+    el.cardsGrid.innerHTML = filtered.map((v, idx) => renderCardHtml(v, idx)).join('');
 
     filtered.forEach(v => {
       const card = document.querySelector(`[data-card-id="${CSS.escape(v.id)}"]`);
@@ -940,17 +1017,19 @@
     `;
   }
 
-  function renderCardHtml(v) {
+  function renderCardHtml(v, idx) {
     const c = v.contact || {};
     const hasEmail = Boolean(c.primaryEmail);
     const isSaved = Boolean(state.savedMap[v.id]);
     const isApplied = Boolean(state.appliedMap[v.id]);
+    const validity = window.AusbildungExtractor.checkVacancyValidity(v);
     const salaryText = formatSalaryRange(v);
     const startText = v.startDate ? window.AusbildungExtractor.formatDateDE(v.startDate) : null;
     const pubInfo = formatPublishedBadge(v.publishedDate);
     const locParts = [v.plz, v.city].filter(Boolean).join(' ');
     const fullCompanyLoc = [locParts, v.street].filter(Boolean).join(', ');
     const isEnriching = v.detailsLoading || (!v.detailsLoaded && v.origin === 'ba');
+    const delayMs = Math.min((idx || 0) * 28, 320);
 
     let emailContentHtml = '';
     if (isEnriching) {
@@ -979,9 +1058,10 @@
 
     const summaryText = window.AusbildungExtractor.formatLocalizedSummary(v);
     const benefits = window.AusbildungExtractor.getLocalizedBenefits(c.benefitTokens || c.benefits || []);
+    const degLabel = window.AusbildungExtractor.getLocalizedDegree(c.degreeCode);
 
     return `
-      <article class="card ${isApplied ? 'is-applied' : ''}" data-card-id="${escapeHtml(v.id)}">
+      <article class="card ${isApplied ? 'is-applied' : ''} ${validity.isSuspicious ? 'is-suspicious' : ''}" style="animation-delay:${delayMs}ms" data-card-id="${escapeHtml(v.id)}">
         <div class="card-top">
           <div class="card-title-wrap">
             <div class="card-badges">
@@ -989,6 +1069,7 @@
                 <span class="portal-dot" style="background:${v.source ? v.source.color : '#1D4ED8'}"></span>
                 ${escapeHtml(v.source ? v.source.name : 'Arbeitsagentur')}
               </span>
+              ${v.isDualesStudium ? `<span class="duales-badge">${escapeHtml(t('badgeDuales'))}</span>` : ''}
               ${pubInfo ? `<span class="date-badge ${pubInfo.isFresh ? 'fresh' : ''}">🕒 ${escapeHtml(t('badgeUploaded'))}: ${escapeHtml(pubInfo.text)}</span>` : ''}
               ${startText ? `<span class="source-badge">📅 ${escapeHtml(t('badgeStart'))}: ${escapeHtml(startText)}</span>` : ''}
               ${isApplied ? `<span class="applied-badge">${escapeHtml(t('badgeApplied'))}</span>` : ''}
@@ -1000,6 +1081,8 @@
             <button type="button" class="icon-btn js-applied-btn ${isApplied ? 'applied' : ''}">✓</button>
           </div>
         </div>
+
+        ${validity.isSuspicious ? `<div class="suspicious-banner">${escapeHtml(t(validity.reasonKey, validity.reasonVars))}</div>` : ''}
 
         <div class="contact-box ${hasEmail ? 'has-email' : ''}">
           <div class="contact-row">
@@ -1030,6 +1113,8 @@
         <div class="meta-pills">
           ${salaryText ? `<span class="meta-pill salary">💶 ${escapeHtml(salaryText)}</span>` : ''}
           ${c.germanLevel ? `<span class="meta-pill lang">🇩🇪 ${escapeHtml(c.germanLevel)}</span>` : ''}
+          ${c.englishRequired ? `<span class="meta-pill lang">🇬🇧 ${escapeHtml(c.englishLabel || 'English')}</span>` : ''}
+          ${degLabel && c.degreeCode && c.degreeCode !== 'KEINE_ANGABE' && c.degreeCode !== 'NICHT_RELEVANT' ? `<span class="meta-pill">🎓 ${escapeHtml(degLabel)}</span>` : ''}
           ${c.deadline ? `<span class="meta-pill deadline">⏰ ${escapeHtml(c.deadline)}</span>` : ''}
           ${benefits.slice(0, 3).map(b => `<span class="meta-pill">${escapeHtml(b)}</span>`).join('')}
         </div>
@@ -1129,11 +1214,13 @@
     ].filter(Boolean).join(' · ');
 
     const pubInfo = formatPublishedBadge(v.publishedDate);
+    const validity = window.AusbildungExtractor.checkVacancyValidity(v);
     const updatedPart = v.updatedDate && v.updatedDate !== v.publishedDate
       ? ` (${t('updatedWord')} ${window.AusbildungExtractor.formatDateDE(v.updatedDate)})`
       : '';
 
     el.detailModalBody.innerHTML = `
+      ${validity.isSuspicious ? `<div class="suspicious-banner">${escapeHtml(t(validity.reasonKey, validity.reasonVars))}</div>` : ''}
       <div class="contact-box ${c.primaryEmail ? 'has-email' : ''}">
         <div class="contact-row">
           <span class="contact-label">${escapeHtml(t('lblFirm'))}</span>
@@ -1336,9 +1423,11 @@
 
       const c = v.contact || {};
       const hasEmail = Boolean(c.primaryEmail);
+      const validity = window.AusbildungExtractor.checkVacancyValidity(v);
+      const pinColor = validity.isSuspicious ? '#DC2626' : (hasEmail ? '#0F766E' : '#1D4ED8');
       const marker = L.circleMarker([lat, lng], {
         radius: hasEmail ? 10 : 8.5,
-        fillColor: hasEmail ? '#0F766E' : '#1D4ED8',
+        fillColor: pinColor,
         color: '#FFFFFF',
         weight: 2.5,
         opacity: 1,
@@ -1351,6 +1440,7 @@
       popupEl.innerHTML = `
         <div class="map-popup-title">${escapeHtml(v.title)}</div>
         <div class="map-popup-company">${escapeHtml(v.company)}${v.city ? ` · ${escapeHtml([v.plz, v.city].filter(Boolean).join(' '))}` : ''}</div>
+        ${validity.isSuspicious ? `<div style="font-size:11.5px; font-weight:700; color:#B91C1C; background:#FEF2F2; border:1px solid #FECACA; border-radius:6px; padding:3px 7px; margin-bottom:6px;">${escapeHtml(t(validity.reasonKey, validity.reasonVars))}</div>` : ''}
         ${hasEmail ? `<div class="map-popup-email">${escapeHtml(c.primaryEmail)}</div>` : ''}
         ${salaryText ? `<div style="font-size:12px; font-weight:700; color:#3730A3; margin-bottom:4px;">💶 ${escapeHtml(salaryText)}</div>` : ''}
         <div class="map-popup-actions">
@@ -1488,21 +1578,58 @@
 
     el.openMapBtn.addEventListener('click', openMapModal);
 
+    el.pageSizeSelect.addEventListener('change', () => {
+      const nextSize = Number(el.pageSizeSelect.value) || 20;
+      state.pageSize = nextSize;
+      state.page = 1;
+      runSearch();
+    });
+
     el.onlyEmailToggle.addEventListener('change', () => {
       state.onlyEmail = el.onlyEmailToggle.checked;
       el.onlyEmailWrap.classList.toggle('checked', state.onlyEmail);
-      renderCards();
+      renderAll();
     });
 
     el.onlySalaryToggle.addEventListener('change', () => {
       state.onlySalary = el.onlySalaryToggle.checked;
       el.onlySalaryWrap.classList.toggle('checked', state.onlySalary);
-      renderCards();
+      renderAll();
+    });
+
+    el.showDualesToggle.addEventListener('change', () => {
+      state.showDuales = el.showDualesToggle.checked;
+      el.showDualesWrap.classList.toggle('checked', state.showDuales);
+      renderAll();
+    });
+
+    el.hideOutdatedToggle.addEventListener('change', () => {
+      state.hideOutdated = el.hideOutdatedToggle.checked;
+      el.hideOutdatedWrap.classList.toggle('checked', state.hideOutdated);
+      renderAll();
+    });
+
+    el.germanFilterSelect.addEventListener('change', () => {
+      state.germanFilter = el.germanFilterSelect.value;
+      el.germanFilterSelect.classList.toggle('active-filter', state.germanFilter !== 'any');
+      renderAll();
+    });
+
+    el.englishFilterSelect.addEventListener('change', () => {
+      state.englishFilter = el.englishFilterSelect.value;
+      el.englishFilterSelect.classList.toggle('active-filter', state.englishFilter !== 'any');
+      renderAll();
+    });
+
+    el.schoolFilterSelect.addEventListener('change', () => {
+      state.schoolFilter = el.schoolFilterSelect.value;
+      el.schoolFilterSelect.classList.toggle('active-filter', state.schoolFilter !== 'any');
+      renderAll();
     });
 
     el.sortSelect.addEventListener('change', () => {
       state.sortBy = el.sortSelect.value;
-      renderCards();
+      renderAll();
     });
 
     el.savedViewBtn.addEventListener('click', () => {
@@ -1518,10 +1645,25 @@
       state.activeSource = 'all';
       state.onlyEmail = false;
       state.onlySalary = false;
+      state.showDuales = true;
+      state.hideOutdated = false;
+      state.germanFilter = 'any';
+      state.englishFilter = 'any';
+      state.schoolFilter = 'any';
       el.onlyEmailToggle.checked = false;
       el.onlySalaryToggle.checked = false;
+      el.showDualesToggle.checked = true;
+      el.hideOutdatedToggle.checked = false;
       el.onlyEmailWrap.classList.remove('checked');
       el.onlySalaryWrap.classList.remove('checked');
+      el.showDualesWrap.classList.add('checked');
+      el.hideOutdatedWrap.classList.remove('checked');
+      el.germanFilterSelect.value = 'any';
+      el.englishFilterSelect.value = 'any';
+      el.schoolFilterSelect.value = 'any';
+      el.germanFilterSelect.classList.remove('active-filter');
+      el.englishFilterSelect.classList.remove('active-filter');
+      el.schoolFilterSelect.classList.remove('active-filter');
       renderAll();
     });
 

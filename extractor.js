@@ -136,14 +136,107 @@
     return m ? m[1].trim() : null;
   }
 
-  function extractGermanLevel(text) {
-    if (!text) return null;
+  function extractGermanInfo(text) {
+    if (!text) return { label: null, code: null };
     const lvl = text.match(/(?:Deutsch(?:kenntnisse)?|Sprachniveau|Zertifikat\s+Deutsch)[^.\n]{0,30}\b(A2|B1|B2|C1|C2)\b/i)
-      || text.match(/\b(B1|B2|C1)\b[^.\n]{0,25}(?:Deutsch|Sprach)/i);
-    if (lvl) return `Deutsch ${lvl[1].toUpperCase()}`;
-    if (/sehr\s+gute\s+Deutschkenntnisse/i.test(text)) return 'Deutsch C1 / sehr gut';
-    if (/gute\s+Deutschkenntnisse/i.test(text)) return 'Deutsch B2 / gut';
+      || text.match(/\b(A2|B1|B2|C1|C2)\b[^.\n]{0,25}(?:Deutsch|Sprach)/i);
+    if (lvl) {
+      const code = lvl[1].toUpperCase();
+      return { label: `Deutsch ${code}`, code };
+    }
+    if (/sehr\s+gute\s+Deutschkenntnisse/i.test(text)) return { label: 'Deutsch C1 / sehr gut', code: 'C1' };
+    if (/gute\s+Deutschkenntnisse/i.test(text)) return { label: 'Deutsch B2 / gut', code: 'B2' };
+    if (/fließend(?:e|es)?\s+Deutsch/i.test(text)) return { label: 'Deutsch C1', code: 'C1' };
+    return { label: null, code: null };
+  }
+
+  function extractEnglishInfo(text) {
+    if (!text) return { required: false, label: null };
+    const lvl = text.match(/(?:Englisch(?:kenntnisse)?|English)[^.\n]{0,28}\b(A2|B1|B2|C1|C2)\b/i)
+      || text.match(/\b(B1|B2|C1|C2)\b[^.\n]{0,22}(?:Englisch|English)/i);
+    if (lvl) {
+      return { required: true, label: `English ${lvl[1].toUpperCase()}` };
+    }
+    if (/(?:gute|sehr gute|sichere|grundlegende|fließende|solide)\s+Englischkenntnisse|(?:Fächern|Noten)[^.\n]{0,40}Englisch|Englisch\s+in\s+Wort\s+und\s+Schrift/i.test(text)) {
+      return { required: true, label: 'English' };
+    }
+    return { required: false, label: null };
+  }
+
+  function detectDualesStudium(obj, title) {
+    if (obj && String(obj.ausbildungsart || '').toUpperCase() === 'DUALES_STUDIUM') return true;
+    const t = String(title || (obj && obj.stellenangebotsTitel) || '');
+    return /\b(duales?\s+studium|dualer?\s+studiengang|bachelor\s+of|b\.?\s?sc\.?|b\.?\s?a\.?|b\.?\s?eng\.?)\b/i.test(t);
+  }
+
+  const DE_MONTHS = {
+    januar: 1, februar: 2, märz: 3, maerz: 3, april: 4, mai: 5, juni: 6,
+    juli: 7, august: 8, september: 9, oktober: 10, november: 11, dezember: 12
+  };
+
+  function parseFlexibleDate(str) {
+    if (!str) return null;
+    const s = String(str).trim();
+    const iso = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (iso) return Date.UTC(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]));
+    const dmy = s.match(/^(\d{1,2})\.(\d{1,2})\.(\d{2,4})$/);
+    if (dmy) {
+      let y = Number(dmy[3]);
+      if (y < 100) y += 2000;
+      return Date.UTC(y, Number(dmy[2]) - 1, Number(dmy[1]));
+    }
+    const named = s.match(/^(\d{1,2})\.\s*([a-zäöü]+)\s*(\d{4})$/i);
+    if (named) {
+      const m = DE_MONTHS[named[2].toLowerCase()];
+      if (m) return Date.UTC(Number(named[3]), m - 1, Number(named[1]));
+    }
     return null;
+  }
+
+  function checkVacancyValidity(vacancy) {
+    const now = new Date();
+    const todayUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+    const currentYear = now.getFullYear();
+    const currentMonth = now.getMonth() + 1;
+    const c = vacancy.contact || {};
+
+    if (c.deadline) {
+      const dlUtc = parseFlexibleDate(c.deadline);
+      if (dlUtc && dlUtc < todayUtc) {
+        return { isSuspicious: true, reasonKey: 'warnPastDeadline', reasonVars: { date: c.deadline } };
+      }
+    }
+
+    if (vacancy.startDate) {
+      const startUtc = parseFlexibleDate(vacancy.startDate);
+      if (startUtc && startUtc < todayUtc - 21 * 86400000) {
+        return { isSuspicious: true, reasonKey: 'warnPastStart', reasonVars: { date: formatDateDE(vacancy.startDate) } };
+      }
+    }
+
+    const title = String(vacancy.title || '');
+    const yearMatches = title.match(/\b(20\d{2})\b/g);
+    if (yearMatches && yearMatches.length > 0) {
+      const years = yearMatches.map(Number);
+      const maxYear = Math.max(...years);
+      if (maxYear < currentYear || (maxYear === currentYear && currentMonth >= 11)) {
+        return { isSuspicious: true, reasonKey: 'warnPastYear', reasonVars: { year: maxYear } };
+      }
+    }
+
+    if (vacancy.publishedDate) {
+      const pubUtc = parseFlexibleDate(vacancy.publishedDate);
+      const updUtc = vacancy.updatedDate ? parseFlexibleDate(vacancy.updatedDate) : pubUtc;
+      if (pubUtc) {
+        const ageDays = Math.round((todayUtc - pubUtc) / 86400000);
+        const updAgeDays = updUtc ? Math.round((todayUtc - updUtc) / 86400000) : ageDays;
+        if (ageDays > 150 && updAgeDays > 120) {
+          return { isSuspicious: true, reasonKey: 'warnStale', reasonVars: { days: ageDays } };
+        }
+      }
+    }
+
+    return { isSuspicious: false, reasonKey: null, reasonVars: null };
   }
 
   function extractBenefitTokens(text, job) {
@@ -346,7 +439,8 @@
     const recipient = extractRecipient(desc, company, emails);
     const phone = extractPhone(desc);
     const deadline = extractDeadline(desc);
-    const germanLevel = extractGermanLevel(desc);
+    const germanInfo = extractGermanInfo(desc);
+    const englishInfo = extractEnglishInfo(desc);
     const degreeCode = (detailObj && detailObj.geforderterBildungsabschluss) || null;
     const benefitTokens = extractBenefitTokens(desc, detailObj || baseJob);
     const companyInfo = extractCompanyInfo(desc, detailObj, baseJob, emails);
@@ -363,7 +457,10 @@
       recipient,
       phone,
       deadline,
-      germanLevel,
+      germanLevel: germanInfo.label,
+      germanCode: germanInfo.code,
+      englishRequired: englishInfo.required,
+      englishLabel: englishInfo.label,
       degreeCode,
       benefitTokens,
       companyInfo,
@@ -436,6 +533,8 @@ Mit freundlichen Grüßen
 
   window.AusbildungExtractor = {
     detectSourcePortal,
+    detectDualesStudium,
+    checkVacancyValidity,
     extractEmails,
     extractRecipient,
     extractCompanyInfo,
