@@ -12,31 +12,34 @@ function setCors(res) {
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
 }
 
-function getRoute(req) {
+function getRouteInfo(req) {
   const url = new URL(req.url, 'http://localhost');
-  return { pathname: url.pathname, params: url.searchParams };
+  const params = url.searchParams;
+  const fromQuery = (params.get('__route') || '').replace(/^\/+/, '').trim();
+  const fromPath = url.pathname.replace(/^\/api\/?/, '').replace(/^index(\.js)?$/, '').replace(/^\/+/, '').trim();
+  return { route: fromQuery || fromPath, params };
 }
 
 function isBlockedHost(hostname) {
   return /^(localhost|127\.|10\.|192\.168\.|169\.254\.|0\.0\.0\.0|\[::1\])/i.test(hostname);
 }
 
-export default async function handler(req, res) {
+module.exports = async function handler(req, res) {
   setCors(res);
   if (req.method === 'OPTIONS') {
     res.status(204).end();
     return;
   }
 
-  const { pathname, params } = getRoute(req);
+  const { route, params } = getRouteInfo(req);
 
   try {
-    if (pathname === '/api/health') {
+    if (route === 'health' || route === '') {
       res.status(200).json({ ok: true, mode: 'live' });
       return;
     }
 
-    if (pathname === '/api/search') {
+    if (route === 'search') {
       const q = new URLSearchParams();
       q.set('angebotsart', '4');
       q.set('page', params.get('page') || '1');
@@ -60,7 +63,7 @@ export default async function handler(req, res) {
       return;
     }
 
-    if (pathname === '/api/details') {
+    if (route === 'details') {
       const refnr = (params.get('refnr') || '').trim();
       if (!refnr) {
         res.status(400).json({ error: 'Missing refnr' });
@@ -77,7 +80,7 @@ export default async function handler(req, res) {
       return;
     }
 
-    if (pathname === '/api/details-batch') {
+    if (route === 'details-batch') {
       const refsRaw = params.get('refs') || '';
       const refs = refsRaw.split(',').map(s => s.trim()).filter(Boolean).slice(0, 15);
       const items = {};
@@ -97,18 +100,18 @@ export default async function handler(req, res) {
       return;
     }
 
-    if (pathname === '/api/arbeitnow') {
+    if (route === 'arbeitnow') {
       const upstream = await fetch('https://www.arbeitnow.com/api/job-board-api', {
         headers: { 'Accept': 'application/json' }
       });
       const text = await upstream.text();
       res.setHeader('Content-Type', 'application/json; charset=utf-8');
       res.setHeader('Cache-Control', 's-maxage=600, stale-while-revalidate=1200');
-      res.status(upstream.ok ? 200 : 200).send(upstream.ok ? text : '{"data":[]}');
+      res.status(200).send(upstream.ok ? text : '{"data":[]}');
       return;
     }
 
-    if (pathname === '/api/suggest-city') {
+    if (route === 'suggest-city') {
       const q = (params.get('q') || '').trim();
       if (q.length < 2) {
         res.status(200).json([]);
@@ -125,7 +128,7 @@ export default async function handler(req, res) {
       return;
     }
 
-    if (pathname === '/api/extract') {
+    if (route === 'extract') {
       const targetUrl = (params.get('url') || '').trim();
       if (!targetUrl) {
         res.status(400).json({ ok: false, emails: [], text: '' });
@@ -187,4 +190,4 @@ export default async function handler(req, res) {
   } catch (err) {
     res.status(502).json({ error: 'Upstream error' });
   }
-}
+};
