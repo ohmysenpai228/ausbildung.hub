@@ -1,16 +1,7 @@
 (function () {
   const IGNORED_EMAIL_RE = /(noreply|no-reply|donotreply|datenschutz|privacy|gdpr|dsgvo|example\.|sentry|wixpress|support@arbeitsagentur|info@ausbildung\.de|support@studyflix|kontakt@azubiyo|info@azubi\.de|kundenservice@stepstone)/i;
-
   const PRIORITY_EMAIL_RE = /(bewerb|karriere|career|ausbildung|azubi|personal|hr|recruit|jobs|talent|praktik)/i;
-
-  const DEGREE_MAP = {
-    'HAUPTSCHULABSCHLUSS': 'Базовая школа (Hauptschule)',
-    'MITTLERE_REIFE_MITTLERER_BILDUNGSABSCHLUSS': 'Средняя школа (Mittlere Reife)',
-    'FACHHOCHSCHULREIFE': 'Fachhochschulreife',
-    'ABITUR_ALLGEMEINE_HOCHSCHULREIFE': 'Полная школа (Abitur)',
-    'NICHT_RELEVANT': 'Любой / не указан',
-    'KEINE_ANGABE': 'Не указан'
-  };
+  const FREEMAIL_DOMAINS = new Set(['gmail.com', 'googlemail.com', 'web.de', 'gmx.de', 'gmx.net', 't-online.de', 'yahoo.com', 'yahoo.de', 'outlook.com', 'outlook.de', 'hotmail.com', 'hotmail.de', 'icloud.com', 'freenet.de', 'aol.com', 'posteo.de', 'mailbox.org', 'proton.me', 'protonmail.com']);
 
   const PORTAL_HOST_MAP = [
     { match: /ausbildung\.de/i, id: 'ausbildung_de', name: 'Ausbildung.de', color: '#0073E6' },
@@ -48,6 +39,16 @@
       }
     }
     return { id: 'arbeitsagentur', name: 'Arbeitsagentur', color: '#C8102E' };
+  }
+
+  function cleanDescText(text) {
+    return String(text || '')
+      .replace(/\\([*_~#])/g, '$1')
+      .replace(/(^|\s)#+\s*/g, ' ')
+      .replace(/\*\*([^*]+)\*\*/g, '$1')
+      .replace(/\r?\n+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
   }
 
   function extractEmails(text) {
@@ -93,17 +94,18 @@
       for (const re of patterns) {
         const m = normalized.match(re);
         if (m && m[1]) {
-          let person = cleanPersonName(m[1]).replace(/^Herrn\b/, 'Herr');
+          const person = cleanPersonName(m[1]);
           if (person) {
+            const cleaned = person.replace(/^Herrn\b/, 'Herr');
             const deptMatch = normalized.match(/(Personalwesen|Personalabteilung|Ausbildungsleitung|HR-Team|Recruiting|Geschäftsführung|Amt\s+[A-Z0-9]+\s*[-–]\s*Personalwesen)/i);
-            return deptMatch ? `${person} (${deptMatch[1]})` : person;
+            return deptMatch ? `${cleaned} (${deptMatch[1]})` : cleaned;
           }
         }
       }
 
       const deptOnly = normalized.match(/(Amt\s+[A-Z0-9]+\s*[-–]\s*Personalwesen|Personalabteilung|Ausbildungsleitung|Personalwesen|Recruiting-Team|HR-Abteilung|Geschäftsleitung)/i);
       if (deptOnly) {
-        return `${deptOnly[1]} — ${company || 'Фирма'}`;
+        return `${deptOnly[1]} — ${company || ''}`.replace(/\s+—\s*$/, '');
       }
     }
 
@@ -113,22 +115,19 @@
         if (!PRIORITY_EMAIL_RE.test(local) && /^[a-zäöü]+\.[a-zäöü\-]+$/i.test(local)) {
           const parts = local.split('.').map(p => p.charAt(0).toUpperCase() + p.slice(1).toLowerCase());
           if (parts[0].length >= 2 && parts[1].length >= 2) {
-            return `${parts.join(' ')} (HR / Контакт)`;
+            return `${parts.join(' ')} (HR)`;
           }
         }
       }
     }
 
-    return company ? `Отдел кадров (Personalabteilung) — ${company}` : 'Отдел кадров / Ausbildungsleitung';
+    return null;
   }
 
   function extractPhone(text) {
     if (!text) return null;
     const m = text.match(/(?:Tel(?:efon)?\.?|Telefonnummer|Fon|Mobil|Rückfragen)[^0-9+]{0,25}((?:\+49|0049|0)[0-9][0-9\s\/\-().]{6,18}[0-9])/i);
-    if (m && m[1]) {
-      return m[1].replace(/\s+/g, ' ').trim();
-    }
-    return null;
+    return m && m[1] ? m[1].replace(/\s+/g, ' ').trim() : null;
   }
 
   function extractDeadline(text) {
@@ -142,78 +141,199 @@
     const lvl = text.match(/(?:Deutsch(?:kenntnisse)?|Sprachniveau|Zertifikat\s+Deutsch)[^.\n]{0,30}\b(A2|B1|B2|C1|C2)\b/i)
       || text.match(/\b(B1|B2|C1)\b[^.\n]{0,25}(?:Deutsch|Sprach)/i);
     if (lvl) return `Deutsch ${lvl[1].toUpperCase()}`;
-    if (/sehr\s+gute\s+Deutschkenntnisse/i.test(text)) return 'Очень хороший немецкий';
-    if (/gute\s+Deutschkenntnisse/i.test(text)) return 'Хороший немецкий';
+    if (/sehr\s+gute\s+Deutschkenntnisse/i.test(text)) return 'Deutsch C1 / sehr gut';
+    if (/gute\s+Deutschkenntnisse/i.test(text)) return 'Deutsch B2 / gut';
     return null;
   }
 
-  function extractBenefits(text, job) {
-    const tags = [];
+  function extractBenefitTokens(text, job) {
+    const tokens = [];
     const t = text || '';
     const vac = t.match(/(\d{2})\s*Tage\s*Urlaub/i);
-    if (vac) tags.push(`${vac[1]} дн. отпуска`);
-    if (/Übernahme/i.test(t)) tags.push('Шанс Übernahme');
-    if (/Deutschlandticket|Jobticket|BVG|ÖPNV|Fahrtkosten/i.test(t)) tags.push('Проездной');
-    if (/JobRad|Dienstrad/i.test(t)) tags.push('JobRad');
-    if (/Homeoffice|mobiles Arbeiten/i.test(t) || (job && job.homeofficemoeglich)) tags.push('Homeoffice');
-    if (/Gleitzeit|flexible\s+Arbeitszeit/i.test(t)) tags.push('Гибкий график');
-    if (/Unterkunft|Wohnung|Personalzimmer|Wohnheim/i.test(t)) tags.push('Помощь с жильём');
-    if (/Weihnachtsgeld|Urlaubsgeld|Tarif|TVAöD|TVöD/i.test(t)) tags.push('Тариф + бонусы');
-    return tags.slice(0, 4);
+    if (vac) tokens.push({ key: 'vacation', n: vac[1] });
+    if (/Übernahme/i.test(t)) tokens.push({ key: 'uebernahme' });
+    if (/Deutschlandticket|Jobticket|BVG|ÖPNV|Fahrtkosten/i.test(t)) tokens.push({ key: 'ticket' });
+    if (/JobRad|Dienstrad/i.test(t)) tokens.push({ key: 'jobrad' });
+    if (/Homeoffice|mobiles Arbeiten/i.test(t) || (job && job.homeofficemoeglich)) tokens.push({ key: 'homeoffice' });
+    if (/Gleitzeit|flexible\s+Arbeitszeit/i.test(t)) tokens.push({ key: 'flex' });
+    if (/Unterkunft|Wohnung|Personalzimmer|Wohnheim/i.test(t)) tokens.push({ key: 'housing' });
+    if (/Weihnachtsgeld|Urlaubsgeld|Tarif|TVAöD|TVöD/i.test(t)) tokens.push({ key: 'tarif' });
+    return tokens.slice(0, 4);
   }
 
-  function buildShortSummary(text, job, extracted) {
-    const parts = [];
-    const prof = (job && (job.hauptberuf || job.profession || job.stellenangebotsTitel || job.title)) || 'Ausbildung';
-    const city = (job && job.city) || '';
-    const company = (job && (job.firma || job.company)) || '';
+  function detectCompanyTypeKey(company, desc) {
+    const c = String(company || '');
+    const blob = `${c} ${String(desc || '').slice(0, 600)}`;
+    if (/(Stadtverwaltung|Stadt\s+|Landeshauptstadt|Gemeinde|Landkreis|Bezirk|Bundesamt|Ministerium|Behörde|Polizei|Gebietskörperschaft|Öffentlicher Dienst|TVAöD|TVöD)/i.test(blob)) return 'public';
+    if (/(Klinikum|Krankenhaus|Senioren|Pflege|Medizin|Arztpraxis|Zahnarzt|MVZ|Apotheke|Gesundheits|Charité|Vivantes|Helios|Asklepios|Diakonie)/i.test(c)) return 'medical';
+    if (/(Hotel|Resort|Gastronomie|Restaurant|Catering|Brauhaus|Bäckerei|Konditorei)/i.test(c)) return 'hotel';
+    if (/(Autohaus|Automobile|KFZ|Fahrzeug|Mercedes|BMW|Volkswagen|Audi|Porsche|Bosch Car)/i.test(c)) return 'auto';
+    if (/(Universität|Hochschule|Institut|Akademie|MPI|Max-Planck|Fraunhofer|Schule|Forschung)/i.test(c)) return 'research';
+    if (/(gGmbH|e\.?\s*V\.|Stiftung|Caritas|DRK|AWO|Rotes Kreuz|Johanniter|Malteser|Gewerkschaft)/i.test(c)) return 'nonprofit';
+    if (/\b(AG|SE|KGaA)\b/.test(c)) return 'ag';
+    if (/(Meisterbetrieb|Handwerk|Zimmerei|Tischlerei|Schreinerei|Malerei|Elektro\s+|Sanitär|Heizung|Dachdecker)/i.test(c)) return 'handwerk';
+    if (/\b(GmbH|UG|KG|OHG)\b/i.test(c)) return 'gmbh';
+    return 'company';
+  }
 
-    if (job && job.salary1) {
-      const s1 = Math.round(job.salary1).toLocaleString('ru-RU');
-      const s3 = job.salary3 ? ` – ${Math.round(job.salary3).toLocaleString('ru-RU')}` : '';
-      parts.push(`Зарплата: ${s1}${s3} €/мес.`);
-    }
-
-    if (extracted.schoolDegree && extracted.schoolDegree !== 'Не указан' && extracted.schoolDegree !== 'Любой / не указан') {
-      parts.push(`Образование: ${extracted.schoolDegree}.`);
-    }
-
-    if (extracted.germanLevel) {
-      parts.push(`Язык: ${extracted.germanLevel}.`);
-    }
-
-    if (text && text.length > 40) {
-      const cleaned = text
-        .replace(/\\([*_~#])/g, '$1')
-        .replace(/(^|\s)#+\s*/g, ' ')
-        .replace(/\*\*([^*]+)\*\*/g, '$1')
-        .replace(/\r?\n+/g, ' ')
-        .replace(/\s+/g, ' ')
-        .replace(/Stellenausschreibung\s*/i, '')
-        .trim();
-
-      const sentences = cleaned.split(/(?<=[.!?])\s+/).filter(s => {
-        if (s.length < 35 || s.length > 240) return false;
-        if (/(Datenschutz|schwerbehinderte|Rückumschlag|Kosten,\s*die\s*mit|Bewerbungsunterlagen|m\/w\/d\s*$)/i.test(s)) return false;
-        return true;
-      });
-
-      const best = sentences.find(s => /(bieten|erwartet|lernst|lernen|Ausbildung|Aufgaben|Team|Praxis|Berufsschule)/i.test(s)) || sentences[0];
-      if (best) {
-        parts.push(best.length > 185 ? best.slice(0, 182).trim() + '…' : best);
+  function extractCompanyWebsite(desc, emails) {
+    if (desc) {
+      const urls = desc.match(/https?:\/\/[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}(?:\/[^\s),;"'<>]*)?/g) || [];
+      for (let u of urls) {
+        u = u.replace(/[.,;:!?)]+$/, '');
+        if (/(datenschutz|privacy|arbeitsagentur\.de|ausbildung\.de|studyflix\.de|azubiyo\.de|azubi\.de|stepstone\.de|indeed\.|instagram\.|facebook\.|linkedin\.|xing\.|youtube\.|tiktok\.)/i.test(u)) continue;
+        try {
+          const parsed = new URL(u);
+          return `${parsed.protocol}//${parsed.hostname}`;
+        } catch (e) {}
+      }
+      const wwwMatch = desc.match(/\b(www\.[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,})\b/i);
+      if (wwwMatch && !/(arbeitsagentur|ausbildung\.de|studyflix|azubiyo|stepstone|indeed)/i.test(wwwMatch[1])) {
+        return `https://${wwwMatch[1].toLowerCase()}`;
       }
     }
 
+    if (emails && emails.length > 0) {
+      for (const em of emails) {
+        const dom = em.split('@')[1];
+        if (dom && !FREEMAIL_DOMAINS.has(dom.toLowerCase())) {
+          return `https://${dom.toLowerCase()}`;
+        }
+      }
+    }
+    return null;
+  }
+
+  function extractCompanySize(desc) {
+    if (!desc) return null;
+    const m = desc.match(/(?:über|mehr als|rund|ca\.?|etwa|knapp)?\s*(\d{1,3}(?:[.\s]\d{3})*|\d{2,5})\+?\s*(?:Mitarbeiter(?:innen)?|Mitarbeitende|Beschäftigte|Kolleg(?:innen)?|Angestellte)/i);
+    if (m && m[1]) {
+      const num = m[1].replace(/\s+/g, '');
+      if (num.length <= 7 && Number(num.replace(/\./g, '')) >= 5) {
+        return num;
+      }
+    }
+    return null;
+  }
+
+  function extractCompanyAbout(desc, company) {
+    if (!desc || desc.length < 40) return null;
+    const cleaned = cleanDescText(desc);
+
+    const introMatch = cleaned.match(/(?:^|[\s.!?:])(?:Über uns|Das sind wir|Wer wir sind|Unser Unternehmen|Über das Unternehmen|Wir über uns)\s*[:\-–]?\s+([A-ZÄÖÜ][^]{30,320})/);
+    if (introMatch && introMatch[1]) {
+      const block = introMatch[1].split(/(?:Das bieten wir|Deine Aufgaben|Ihre Aufgaben|Das erwartet|Das bringst|Was wir bieten|Was dich erwartet|Bewerbungsunterlagen)/i)[0].trim();
+      const sents = block.split(/(?<=[.!?])\s+/).filter(s => s.length >= 25 && /^[A-ZÄÖÜ0-9]/.test(s) && !/(Datenschutz|m\/w\/d\s*$)/i.test(s));
+      if (sents.length > 0) {
+        const joined = sents.slice(0, 2).join(' ');
+        return joined.length > 210 ? joined.slice(0, 207).trim() + '…' : joined;
+      }
+    }
+
+    const sentences = cleaned.split(/(?<=[.!?])\s+/);
+    const companyShort = String(company || '').split(/\s+/)[0] || '';
+    const aboutSent = sentences.find(s => {
+      if (s.length < 35 || s.length > 230) return false;
+      if (/(Datenschutz|schwerbehinderte|Bewerbungsunterlagen|Bitte senden Sie|Rückumschlag)/i.test(s)) return false;
+      return /\b(Wir sind|Unser Unternehmen|Unsere Klinik|Als\s+(?:führend|modern|mittelständ|tradition|innovativ|familiengeführ)|gehört zu|beschäftigt|mit\s+(?:über|rund|ca\.)\s*\d+\s*Mitarbeit|Standorte)/i.test(s)
+        || (companyShort.length >= 4 && s.includes(companyShort) && /(ist ein|bietet|steht für|zählt zu|gehört)/i.test(s));
+    });
+
+    if (aboutSent) {
+      return aboutSent.length > 200 ? aboutSent.slice(0, 197).trim() + '…' : aboutSent;
+    }
+    return null;
+  }
+
+  function extractCompanyInfo(desc, detailObj, baseJob, emails) {
+    const company = (detailObj && detailObj.firma) || (baseJob && baseJob.company) || '';
+    return {
+      typeKey: detectCompanyTypeKey(company, desc),
+      size: extractCompanySize(desc),
+      about: extractCompanyAbout(desc, company),
+      website: extractCompanyWebsite(desc, emails),
+      kununuUrl: company ? `https://www.kununu.com/de/search?q=${encodeURIComponent(company)}` : null
+    };
+  }
+
+  function extractDescSnippet(text) {
+    if (!text || text.length <= 40) return '';
+    const cleaned = cleanDescText(text).replace(/Stellenausschreibung\s*/i, '').trim();
+    const sentences = cleaned.split(/(?<=[.!?])\s+/).filter(s => {
+      if (s.length < 35 || s.length > 240) return false;
+      if (/(Datenschutz|schwerbehinderte|Rückumschlag|Kosten,\s*die\s*mit|Bewerbungsunterlagen|m\/w\/d\s*$)/i.test(s)) return false;
+      return true;
+    });
+    const best = sentences.find(s => /(bieten|erwartet|lernst|lernen|Ausbildung|Aufgaben|Team|Praxis|Berufsschule)/i.test(s)) || sentences[0];
+    if (!best) return '';
+    return best.length > 185 ? best.slice(0, 182).trim() + '…' : best;
+  }
+
+  function formatLocalizedSummary(vacancy) {
+    const I = window.AusbildungI18n;
+    const c = vacancy.contact || {};
+    const parts = [];
+
+    if (vacancy.salary1) {
+      const s1 = I ? I.formatNumber(vacancy.salary1) : Math.round(vacancy.salary1);
+      const s3 = vacancy.salary3 ? ` – ${I ? I.formatNumber(vacancy.salary3) : Math.round(vacancy.salary3)}` : '';
+      const perM = I ? I.t('perMonth') : '/мес';
+      parts.push(`${I ? I.t('summarySalary') : 'Зарплата'}: ${s1}${s3} €${perM}.`);
+    }
+
+    const degLabel = getLocalizedDegree(c.degreeCode);
+    if (degLabel && c.degreeCode && c.degreeCode !== 'KEINE_ANGABE' && c.degreeCode !== 'NICHT_RELEVANT') {
+      parts.push(`${I ? I.t('summaryEducation') : 'Образование'}: ${degLabel}.`);
+    }
+
+    if (c.germanLevel) {
+      parts.push(`${I ? I.t('summaryLang') : 'Язык'}: ${c.germanLevel}.`);
+    }
+
+    if (c.descSnippet) {
+      parts.push(c.descSnippet);
+    } else if (c.shortSummary) {
+      parts.push(c.shortSummary);
+    }
+
     if (parts.length === 0) {
-      return `Дуальное обучение «${prof}» в компании ${company || 'работодателя'}${city ? ` (${city})` : ''}. Откройте подробности или свяжитесь напрямую по контактам выше.`;
+      const prof = vacancy.profession || vacancy.title || 'Ausbildung';
+      const cityPart = vacancy.city ? ` (${vacancy.city})` : '';
+      return I
+        ? I.t('summaryFallback', { prof, company: vacancy.company || '', city: cityPart })
+        : `Дуальное обучение «${prof}» в компании ${vacancy.company || ''}${cityPart}.`;
     }
 
     return parts.join(' ');
   }
 
+  function getLocalizedDegree(code) {
+    if (!code) return null;
+    const I = window.AusbildungI18n;
+    const map = I && I.dict().degrees ? I.dict().degrees : {};
+    return map[code] || null;
+  }
+
+  function getLocalizedBenefits(tokens) {
+    if (!Array.isArray(tokens)) return [];
+    const I = window.AusbildungI18n;
+    const map = I && I.dict().benefits ? I.dict().benefits : {};
+    return tokens.map(item => {
+      if (typeof item === 'string') return item;
+      const tpl = map[item.key] || item.key;
+      return item.n ? tpl.replace('{n}', String(item.n)) : tpl;
+    });
+  }
+
+  function getLocalizedCompanyType(typeKey) {
+    const I = window.AusbildungI18n;
+    const map = I && I.dict().companyTypes ? I.dict().companyTypes : {};
+    return map[typeKey || 'company'] || map.company || 'Ausbildungsbetrieb';
+  }
+
   function extractFromDetails(detailObj, baseJob) {
     const desc = (detailObj && (detailObj.stellenangebotsBeschreibung || detailObj.description)) || '';
-    const company = (detailObj && detailObj.firma) || (baseJob && baseJob.company) || 'Компания не указана';
+    const company = (detailObj && detailObj.firma) || (baseJob && baseJob.company) || '';
 
     const emails = extractEmails(desc);
     if (detailObj && detailObj.bewerbung && detailObj.bewerbung.email) {
@@ -227,35 +347,33 @@
     const phone = extractPhone(desc);
     const deadline = extractDeadline(desc);
     const germanLevel = extractGermanLevel(desc);
-    const degreeCode = detailObj && detailObj.geforderterBildungsabschluss;
-    const schoolDegree = DEGREE_MAP[degreeCode] || 'Не указан';
-    const benefits = extractBenefits(desc, detailObj || baseJob);
+    const degreeCode = (detailObj && detailObj.geforderterBildungsabschluss) || null;
+    const benefitTokens = extractBenefitTokens(desc, detailObj || baseJob);
+    const companyInfo = extractCompanyInfo(desc, detailObj, baseJob, emails);
+    const descSnippet = extractDescSnippet(desc);
 
-    const street = detailObj && detailObj.stellenlokationen && detailObj.stellenlokationen[0] && detailObj.stellenlokationen[0].adresse
-      ? detailObj.stellenlokationen[0].adresse.strasse || null
-      : null;
+    const loc = detailObj && detailObj.stellenlokationen && detailObj.stellenlokationen[0];
+    const street = loc && loc.adresse ? loc.adresse.strasse || null : null;
+    const lat = loc && typeof loc.breite === 'number' ? loc.breite : null;
+    const lng = loc && typeof loc.laenge === 'number' ? loc.laenge : null;
 
-    const extracted = {
+    return {
       emails,
       primaryEmail: emails[0] || null,
       recipient,
       phone,
       deadline,
       germanLevel,
-      schoolDegree,
-      benefits,
+      degreeCode,
+      benefitTokens,
+      companyInfo,
+      descSnippet,
       street,
+      lat,
+      lng,
       fullDescription: desc,
       applyUrl: (detailObj && (detailObj.externeURL || detailObj.bewerbungsUrl)) || (baseJob && baseJob.url) || null
     };
-
-    extracted.shortSummary = buildShortSummary(desc, Object.assign({}, baseJob, {
-      salary1: (detailObj && detailObj.ausbildungsverguetungJahr1) || (baseJob && baseJob.salary1),
-      salary3: (detailObj && detailObj.ausbildungsverguetungJahr3) || (baseJob && baseJob.salary3),
-      firma: company
-    }), extracted);
-
-    return extracted;
   }
 
   function buildBewerbungTemplate(vacancy) {
@@ -320,7 +438,12 @@ Mit freundlichen Grüßen
     detectSourcePortal,
     extractEmails,
     extractRecipient,
+    extractCompanyInfo,
     extractFromDetails,
+    formatLocalizedSummary,
+    getLocalizedDegree,
+    getLocalizedBenefits,
+    getLocalizedCompanyType,
     buildBewerbungTemplate,
     formatDateDE
   };

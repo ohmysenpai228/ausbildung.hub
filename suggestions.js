@@ -1,8 +1,8 @@
 (function () {
   const PROFESSION_SUGGESTIONS = [
-    { query: 'Fachinformatiker Systemintegration', title: 'Fachinformatiker/in – Systemintegration', ru: 'IT: сети, серверы, системное администрирование', cat: 'IT', aliases: 'информатик айти сисадмин сети серверы компьютер it' },
-    { query: 'Fachinformatiker Anwendungsentwicklung', title: 'Fachinformatiker/in – Anwendungsentwicklung', ru: 'IT: программирование и разработка ПО', cat: 'IT', aliases: 'программист разработчик код софт айти software developer it' },
-    { query: 'Fachinformatiker Daten und Prozessanalyse', title: 'Fachinformatiker/in – Daten- und Prozessanalyse', ru: 'IT: анализ данных и автоматизация', cat: 'IT', aliases: 'данные аналитик data айти' },
+    { query: 'Fachinformatiker Systemintegration', title: 'Fachinformatiker/in – Systemintegration', ru: 'IT: сети, серверы / мережі, сервери / System Admin', cat: 'IT', aliases: 'информатик айти сисадмин сети серверы компьютер мережі it network sysadmin' },
+    { query: 'Fachinformatiker Anwendungsentwicklung', title: 'Fachinformatiker/in – Anwendungsentwicklung', ru: 'IT: программирование / програмування / Software Dev', cat: 'IT', aliases: 'программист програміст разработчик розробник код софт айти software developer programming it' },
+    { query: 'Fachinformatiker Daten und Prozessanalyse', title: 'Fachinformatiker/in – Daten- und Prozessanalyse', ru: 'IT: анализ данных / аналіз даних / Data Analysis', cat: 'IT', aliases: 'данные дані аналитик аналітик data analytics айти' },
     { query: 'Fachinformatiker Digitale Vernetzung', title: 'Fachinformatiker/in – Digitale Vernetzung', ru: 'IT: цифровые сети и IoT', cat: 'IT', aliases: 'сети кибербезопасность айти' },
     { query: 'IT-System-Elektroniker', title: 'IT-System-Elektroniker/in', ru: 'IT-электронщик: монтаж и ремонт IT-систем', cat: 'IT', aliases: 'компьютеры ремонт электроника айти' },
     { query: 'Kaufmann Digitalisierungsmanagement', title: 'Kaufmann/-frau für Digitalisierungsmanagement', ru: 'IT-менеджмент и цифровизация бизнеса', cat: 'IT', aliases: 'менеджер айти бизнес цифровизация' },
@@ -10,10 +10,10 @@
     { query: 'Mediengestalter Digital und Print', title: 'Mediengestalter/in Digital und Print', ru: 'Графический и веб-дизайнер', cat: 'Дизайн', aliases: 'дизайнер графика веб фотошоп медиа дизайн' },
     { query: 'Fachkraft für Veranstaltungstechnik', title: 'Fachkraft für Veranstaltungstechnik', ru: 'Техник мероприятий (свет, звук, сцена)', cat: 'Медиа', aliases: 'звук свет сцена концерты мероприятия' },
 
-    { query: 'Pflegefachmann', title: 'Pflegefachmann / Pflegefachfrau', ru: 'Медбрат / медсестра (уход в клиниках и домах престарелых)', cat: 'Медицина', aliases: 'медицина медсестра медбрат уход больница клиника пфлеге' },
-    { query: 'Pflegefachhelfer', title: 'Pflegefachhelfer/in / Krankenpflegehelfer/in', ru: 'Помощник по уходу (1–2 года, проще поступить)', cat: 'Медицина', aliases: 'помощник медсестры уход медицина пфлегехельфер' },
-    { query: 'Medizinische Fachangestellte', title: 'Medizinische Fachangestellte (MFA)', ru: 'Ассистент врача в праксисе / поликлинике', cat: 'Медицина', aliases: 'врач ассистент поликлиника праксис медицина мфа' },
-    { query: 'Zahnmedizinische Fachangestellte', title: 'Zahnmedizinische Fachangestellte (ZFA)', ru: 'Ассистент стоматолога', cat: 'Медицина', aliases: 'стоматолог зубной врач ассистент зубы медицина' },
+    { query: 'Pflegefachmann', title: 'Pflegefachmann / Pflegefachfrau', ru: 'Медсестра / медбрат / Nursing / Догляд', cat: 'Медицина', aliases: 'медицина медсестра медбрат уход догляд больница лікарня клиника клініка пфлеге nurse nursing healthcare' },
+    { query: 'Pflegefachhelfer', title: 'Pflegefachhelfer/in / Krankenpflegehelfer/in', ru: 'Помощник по уходу / Помічник медсестри / Care Assistant', cat: 'Медицина', aliases: 'помощник помічник медсестры уход догляд медицина nursing assistant' },
+    { query: 'Medizinische Fachangestellte', title: 'Medizinische Fachangestellte (MFA)', ru: 'Ассистент врача / Асистент лікаря / Medical Assistant', cat: 'Медицина', aliases: 'врач лікар ассистент асистент поликлиника праксис медицина medical doctor assistant' },
+    { query: 'Zahnmedizinische Fachangestellte', title: 'Zahnmedizinische Fachangestellte (ZFA)', ru: 'Ассистент стоматолога / Dental Assistant', cat: 'Медицина', aliases: 'стоматолог зубной зубний врач лікар ассистент асистент зубы dental dentist' },
     { query: 'Tiermedizinische Fachangestellte', title: 'Tiermedizinische Fachangestellte (TFA)', ru: 'Ассистент ветеринара', cat: 'Медицина', aliases: 'ветеринар животные клиника' },
     { query: 'Pharmazeutisch-kaufmännische Angestellte', title: 'Pharmazeutisch-kaufmännische Angestellte (PKA)', ru: 'Специалист аптеки (закупки и организация)', cat: 'Медицина', aliases: 'аптека фармацевт лекарства' },
     { query: 'Operationstechnische Assistent', title: 'Operationstechnische/r Assistent/in (OTA)', ru: 'Операционный ассистент (хирургия)', cat: 'Медицина', aliases: 'операция хирургия клиника медицина' },
@@ -24,7 +24,7 @@
     { query: 'Hörakustiker', title: 'Hörakustiker/in', ru: 'Специалист по слуховым аппаратам', cat: 'Медицина', aliases: 'слух оптика медицина' },
     { query: 'Zahntechniker', title: 'Zahntechniker/in', ru: 'Зубной техник (коронки, протезы)', cat: 'Медицина', aliases: 'зубной техник стоматология протезы' },
 
-    { query: 'Kaufmann Büromanagement', title: 'Kaufmann/-frau für Büromanagement', ru: 'Офис-менеджмент, документы, клиенты', cat: 'Офис', aliases: 'офис бюро менеджер администратор секретарь документы' },
+    { query: 'Kaufmann Büromanagement', title: 'Kaufmann/-frau für Büromanagement', ru: 'Офис-менеджмент / Офіс-менеджмент / Office Management', cat: 'Офис', aliases: 'офис офіс бюро менеджер администратор секретарь документы office management admin' },
     { query: 'Industriekaufmann', title: 'Industriekaufmann/-frau', ru: 'Коммерческий специалист в промышленности', cat: 'Офис', aliases: 'промышленность закупки продажи экономика офис' },
     { query: 'Kaufmann im Einzelhandel', title: 'Kaufmann/-frau im Einzelhandel', ru: 'Розничная торговля (магазины, управление)', cat: 'Торговля', aliases: 'магазин продавец торговля касса супермаркет' },
     { query: 'Verkäufer', title: 'Verkäufer/in', ru: 'Продавец (2 года обучения)', cat: 'Торговля', aliases: 'продавец магазин торговля касса' },
@@ -41,9 +41,9 @@
     { query: 'Automobilkaufmann', title: 'Automobilkaufmann/-frau', ru: 'Продажи и менеджмент в автосалоне', cat: 'Торговля', aliases: 'автосалон машины продажи авто' },
     { query: 'Drogist', title: 'Drogist/in', ru: 'Специалист дрогери (dm, Rossmann, косметика)', cat: 'Торговля', aliases: 'косметика магазин дрогери продавец' },
 
-    { query: 'Kfz-Mechatroniker', title: 'Kfz-Mechatroniker/in', ru: 'Автомеханик и автоэлектрик (легковые/грузовые)', cat: 'Техника', aliases: 'автомеханик машины авто сервис сто ремонт' },
-    { query: 'Mechatroniker', title: 'Mechatroniker/in', ru: 'Мехатроник (механика + электроника + роботы)', cat: 'Техника', aliases: 'мехатроника роботы станки завод техника' },
-    { query: 'Elektroniker für Betriebstechnik', title: 'Elektroniker/in für Betriebstechnik', ru: 'Электрик на производстве и заводах', cat: 'Техника', aliases: 'электрик электроника завод энергетика' },
+    { query: 'Kfz-Mechatroniker', title: 'Kfz-Mechatroniker/in', ru: 'Автомеханик / Автомеханік / Car Mechanic', cat: 'Техника', aliases: 'автомеханик автомеханік машины машини авто сервис сто ремонт car mechanic automotive' },
+    { query: 'Mechatroniker', title: 'Mechatroniker/in', ru: 'Мехатроник / Мехатронік / Mechatronics', cat: 'Техника', aliases: 'мехатроника мехатроніка роботы станки завод техника mechatronics robotics' },
+    { query: 'Elektroniker für Betriebstechnik', title: 'Elektroniker/in für Betriebstechnik', ru: 'Электрик / Електрик / Industrial Electrician', cat: 'Техника', aliases: 'электрик електрик электроника завод энергетика electrician electronics' },
     { query: 'Elektroniker für Energie- und Gebäudetechnik', title: 'Elektroniker/in für Energie- und Gebäudetechnik', ru: 'Электрик зданий, умный дом, солнечные панели', cat: 'Техника', aliases: 'электрик монтаж стройка здания энергия' },
     { query: 'Industriemechaniker', title: 'Industriemechaniker/in', ru: 'Промышленный механик (оборудование и станки)', cat: 'Техника', aliases: 'механик завод станки производство' },
     { query: 'Anlagenmechaniker Sanitär Heizung Klimatechnik', title: 'Anlagenmechaniker/in für SHK', ru: 'Сантехника, отопление и кондиционирование', cat: 'Ремесло', aliases: 'сантехник отопление климат трубы монтаж' },
@@ -64,15 +64,15 @@
     { query: 'Chemikant', title: 'Chemikant/in', ru: 'Оператор химического производства (высокие зарплаты)', cat: 'Наука', aliases: 'химия завод производство фарма' },
     { query: 'Biologielaborant', title: 'Biologielaborant/in', ru: 'Биолог-лаборант', cat: 'Наука', aliases: 'биология лаборатория наука' },
 
-    { query: 'Fachkraft für Lagerlogistik', title: 'Fachkraft für Lagerlogistik', ru: 'Складская логистика (приём, учёт, погрузчик)', cat: 'Логистика', aliases: 'склад логистика погрузчик кладовщик доставка' },
-    { query: 'Fachlagerist', title: 'Fachlagerist/in', ru: 'Специалист склада (2 года обучения)', cat: 'Логистика', aliases: 'склад кладовщик логистика' },
-    { query: 'Kaufmann für Spedition und Logistikdienstleistung', title: 'Kaufmann/-frau für Spedition und Logistik', ru: 'Транспортная логистика и экспедирование (офис)', cat: 'Логистика', aliases: 'логист перевозки транспорт офис экспедитор' },
-    { query: 'Berufskraftfahrer', title: 'Berufskraftfahrer/in', ru: 'Профессиональный водитель грузовика / автобуса', cat: 'Транспорт', aliases: 'водитель дальнобойщик фура автобус права' },
+    { query: 'Fachkraft für Lagerlogistik', title: 'Fachkraft für Lagerlogistik', ru: 'Складская логистика / Склад / Warehouse Logistics', cat: 'Логистика', aliases: 'склад логистика логістика погрузчик кладовщик доставка warehouse logistics' },
+    { query: 'Fachlagerist', title: 'Fachlagerist/in', ru: 'Специалист склада / Warehouse Specialist', cat: 'Логистика', aliases: 'склад кладовщик логистика логістика warehouse' },
+    { query: 'Kaufmann für Spedition und Logistikdienstleistung', title: 'Kaufmann/-frau für Spedition und Logistik', ru: 'Транспортная логистика / Freight & Logistics', cat: 'Логистика', aliases: 'логист логіст перевозки перевезення транспорт офис freight shipping logistics' },
+    { query: 'Berufskraftfahrer', title: 'Berufskraftfahrer/in', ru: 'Водитель грузовика / Водій / Truck Driver', cat: 'Транспорт', aliases: 'водитель водій дальнобойщик фура автобус права driver truck' },
     { query: 'Eisenbahner im Betriebsdienst', title: 'Eisenbahner/in im Betriebsdienst (Lokführer)', ru: 'Машинист поезда (Deutsche Bahn и др.)', cat: 'Транспорт', aliases: 'поезд машинист железная дорога транспорт db' },
 
-    { query: 'Hotelfachmann', title: 'Hotelfachmann / Hotelfachfrau', ru: 'Гостиничное дело (ресепшен, сервис, бронирование)', cat: 'Отель', aliases: 'отель гостиница ресепшен туризм сервис' },
-    { query: 'Restaurantfachmann', title: 'Fachkraft für Restaurants und Veranstaltungsgastronomie', ru: 'Ресторанный сервис и банкеты', cat: 'Гастро', aliases: 'ресторан официант гастрономия кафе' },
-    { query: 'Koch', title: 'Koch / Köchin', ru: 'Повар в ресторане или отеле', cat: 'Гастро', aliases: 'повар кухня еда ресторан готовка' },
+    { query: 'Hotelfachmann', title: 'Hotelfachmann / Hotelfachfrau', ru: 'Гостиничное дело / Готель / Hotel Management', cat: 'Отель', aliases: 'отель готель гостиница ресепшен туризм сервис hotel hospitality' },
+    { query: 'Restaurantfachmann', title: 'Fachkraft für Restaurants und Veranstaltungsgastronomie', ru: 'Ресторанный сервис / Restaurant & Events', cat: 'Гастро', aliases: 'ресторан официант офіціант гастрономия кафе waiter restaurant' },
+    { query: 'Koch', title: 'Koch / Köchin', ru: 'Повар / Кухар / Chef & Cook', cat: 'Гастро', aliases: 'повар кухар кухня еда їжа ресторан готовка chef cook kitchen' },
     { query: 'Fachmann für Systemgastronomie', title: 'Fachmann/-frau für Systemgastronomie', ru: 'Управление сетевыми ресторанами и кафе', cat: 'Гастро', aliases: 'кафе фастфуд ресторан менеджер' },
     { query: 'Bäcker', title: 'Bäcker/in', ru: 'Пекарь (хлеб и выпечка)', cat: 'Гастро', aliases: 'пекарь выпечка хлеб пекарня' },
     { query: 'Konditor', title: 'Konditor/in', ru: 'Кондитер (торты, десерты)', cat: 'Гастро', aliases: 'кондитер торты сладости выпечка' },
@@ -87,20 +87,20 @@
   ];
 
   const CITY_SUGGESTIONS = [
-    { name: 'Berlin', ru: 'Берлин', state: 'Berlin', plz: '10115' },
+    { name: 'Berlin', ru: 'Берлин, Берлін', state: 'Berlin', plz: '10115' },
     { name: 'Hamburg', ru: 'Гамбург', state: 'Hamburg', plz: '20095' },
-    { name: 'München', ru: 'Мюнхен', state: 'Bayern', plz: '80331' },
-    { name: 'Köln', ru: 'Кёльн, Кельн', state: 'NRW', plz: '50667' },
-    { name: 'Frankfurt am Main', ru: 'Франкфурт-на-Майне', state: 'Hessen', plz: '60311' },
+    { name: 'München', ru: 'Мюнхен, Munich', state: 'Bayern', plz: '80331' },
+    { name: 'Köln', ru: 'Кёльн, Кельн, Cologne', state: 'NRW', plz: '50667' },
+    { name: 'Frankfurt am Main', ru: 'Франкфурт-на-Майне, Frankfurt', state: 'Hessen', plz: '60311' },
     { name: 'Stuttgart', ru: 'Штутгарт', state: 'Baden-Württemberg', plz: '70173' },
-    { name: 'Düsseldorf', ru: 'Дюссельдорф', state: 'NRW', plz: '40213' },
-    { name: 'Leipzig', ru: 'Лейпциг', state: 'Sachsen', plz: '04109' },
+    { name: 'Düsseldorf', ru: 'Дюссельдорф, Duesseldorf', state: 'NRW', plz: '40213' },
+    { name: 'Leipzig', ru: 'Лейпциг, Ляйпциг', state: 'Sachsen', plz: '04109' },
     { name: 'Dortmund', ru: 'Дортмунд', state: 'NRW', plz: '44135' },
-    { name: 'Essen', ru: 'Эссен', state: 'NRW', plz: '45127' },
+    { name: 'Essen', ru: 'Эссен, Ессен', state: 'NRW', plz: '45127' },
     { name: 'Bremen', ru: 'Бремен', state: 'Bremen', plz: '28195' },
     { name: 'Dresden', ru: 'Дрезден', state: 'Sachsen', plz: '01067' },
-    { name: 'Hannover', ru: 'Ганновер', state: 'Niedersachsen', plz: '30159' },
-    { name: 'Nürnberg', ru: 'Нюрнберг', state: 'Bayern', plz: '90402' },
+    { name: 'Hannover', ru: 'Ганновер, Hanover', state: 'Niedersachsen', plz: '30159' },
+    { name: 'Nürnberg', ru: 'Нюрнберг, Nuremberg', state: 'Bayern', plz: '90402' },
     { name: 'Duisburg', ru: 'Дуйсбург', state: 'NRW', plz: '47051' },
     { name: 'Bochum', ru: 'Бохум', state: 'NRW', plz: '44787' },
     { name: 'Wuppertal', ru: 'Вупперталь', state: 'NRW', plz: '42103' },
@@ -255,10 +255,18 @@
   }
 
   function filterCitiesLocal(rawQuery) {
+    const I = window.AusbildungI18n;
     const q = (rawQuery || '').trim();
     if (!q) {
       return [
-        { name: '', displayName: 'Вся Германия (без города)', ru: 'Поиск по всей стране', state: 'Deutschland', plz: '', isAll: true }
+        {
+          name: '',
+          displayName: I ? I.t('acAllGermany') : 'Вся Германия (без города)',
+          ru: I ? I.t('acAllGermanySub') : 'Поиск по всей стране',
+          state: 'Deutschland',
+          plz: '',
+          isAll: true
+        }
       ].concat(CITY_SUGGESTIONS.slice(0, 10));
     }
     const qNorm = normalizeText(q);
@@ -327,12 +335,16 @@
       activeIndex = -1;
 
       if (items.length === 0 && !isLoadingRemote) {
-        dropdown.innerHTML = `<div class="ac-empty">Нет подсказок — нажмите «Найти везде» для поиска по «${escapeHtml(query)}»</div>`;
+        const I = window.AusbildungI18n;
+        const emptyMsg = I ? I.t('acEmpty', { q: query }) : `Нет подсказок — нажмите «Найти везде» для поиска по «${query}»`;
+        dropdown.innerHTML = `<div class="ac-empty">${escapeHtml(emptyMsg)}</div>`;
         open();
         return;
       }
 
-      const header = headerText ? `<div class="ac-header"><span>${escapeHtml(headerText(query))}</span>${isLoadingRemote ? '<span class="ac-loading">обновляем…</span>' : ''}</div>` : '';
+      const I = window.AusbildungI18n;
+      const updLabel = I ? I.t('acUpdating') : 'обновляем…';
+      const header = headerText ? `<div class="ac-header"><span>${escapeHtml(headerText(query))}</span>${isLoadingRemote ? `<span class="ac-loading">${escapeHtml(updLabel)}</span>` : ''}</div>` : '';
       const rows = items.map((item, idx) => `
         <button type="button" class="ac-item" data-ac-idx="${idx}" role="option">
           ${renderItem(item, query)}
@@ -452,9 +464,38 @@
     return { open, close, refresh, updateClearBtn };
   }
 
+  const CITY_COORDS = {
+    berlin: [52.52, 13.405], hamburg: [53.551, 9.993], munchen: [48.137, 11.576], koln: [50.938, 6.96],
+    'frankfurt am main': [50.11, 8.682], frankfurt: [50.11, 8.682], stuttgart: [48.775, 9.182],
+    dusseldorf: [51.227, 6.773], leipzig: [51.34, 12.375], dortmund: [51.513, 7.465], essen: [51.456, 7.012],
+    bremen: [53.079, 8.801], dresden: [51.05, 13.737], hannover: [52.375, 9.732], nurnberg: [49.452, 11.077],
+    duisburg: [51.434, 6.762], bochum: [51.482, 7.216], wuppertal: [51.256, 7.15], bielefeld: [52.03, 8.532],
+    bonn: [50.737, 7.098], munster: [51.96, 7.626], mannheim: [49.487, 8.466], karlsruhe: [49.006, 8.403],
+    augsburg: [48.37, 10.897], wiesbaden: [50.078, 8.239], aachen: [50.775, 6.083], braunschweig: [52.268, 10.526],
+    kiel: [54.323, 10.122], chemnitz: [50.827, 12.921], magdeburg: [52.12, 11.627], freiburg: [47.999, 7.842],
+    mainz: [49.992, 8.247], lubeck: [53.865, 10.686], erfurt: [50.984, 11.029], rostock: [54.092, 12.099],
+    kassel: [51.312, 9.479], potsdam: [52.39, 13.064], saarbrucken: [49.24, 6.996], oldenburg: [53.143, 8.214],
+    osnabruck: [52.279, 8.047], heidelberg: [49.398, 8.672], darmstadt: [49.872, 8.651], regensburg: [49.013, 12.101],
+    ingolstadt: [48.766, 11.425], ulm: [48.401, 9.987], wurzburg: [49.791, 9.953], wolfsburg: [52.422, 10.786],
+    gottingen: [51.541, 9.915], erlangen: [49.589, 11.011], koblenz: [50.356, 7.589], trier: [49.749, 6.637],
+    jena: [50.927, 11.589], cottbus: [51.756, 14.332], flensburg: [54.793, 9.446], furstenwalde: [52.366, 14.064]
+  };
+
+  function lookupCityCoords(cityName) {
+    if (!cityName) return null;
+    const norm = normalizeText(cityName).replace(/\(.*?\)/g, '').split(',')[0].trim();
+    if (CITY_COORDS[norm]) return CITY_COORDS[norm];
+    for (const key of Object.keys(CITY_COORDS)) {
+      if (norm.startsWith(key) || key.startsWith(norm)) return CITY_COORDS[key];
+    }
+    return null;
+  }
+
   window.AusbildungSuggestions = {
     PROFESSION_SUGGESTIONS,
     CITY_SUGGESTIONS,
+    CITY_COORDS,
+    lookupCityCoords,
     filterProfessions,
     filterCitiesLocal,
     highlightMatch,

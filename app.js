@@ -6,6 +6,9 @@
   const apiUrl = path => `${API_BASE}${path}`;
   let arbeitnowBrowserCache = null;
 
+  const I = window.AusbildungI18n;
+  const t = (key, vars) => (I ? I.t(key, vars) : key);
+
   const state = {
     mode: 'checking',
     was: 'Fachinformatiker',
@@ -28,14 +31,25 @@
     searchToken: 0
   };
 
+  let wasAutocomplete = null;
+  let woAutocomplete = null;
+  let leafletPromise = null;
+  let mapInstance = null;
+  let mapLayerGroup = null;
+
   const el = {
+    brandSub: document.getElementById('brandSub'),
     modePill: document.getElementById('modePill'),
     modeText: document.getElementById('modeText'),
+    langSwitch: document.getElementById('langSwitch'),
     themeToggleBtn: document.getElementById('themeToggleBtn'),
     themeColorMeta: document.getElementById('themeColorMeta'),
     savedViewBtn: document.getElementById('savedViewBtn'),
+    savedBtnLabel: document.getElementById('savedBtnLabel'),
     savedCountBadge: document.getElementById('savedCountBadge'),
     exportCsvBtn: document.getElementById('exportCsvBtn'),
+    heroTitle: document.getElementById('heroTitle'),
+    heroLead: document.getElementById('heroLead'),
     searchForm: document.getElementById('searchForm'),
     wasInput: document.getElementById('wasInput'),
     wasClearBtn: document.getElementById('wasClearBtn'),
@@ -46,14 +60,19 @@
     radiusSelect: document.getElementById('radiusSelect'),
     searchBtn: document.getElementById('searchBtn'),
     professionChips: document.getElementById('professionChips'),
+    portalsTitle: document.getElementById('portalsTitle'),
+    portalsHint: document.getElementById('portalsHint'),
     portalsGrid: document.getElementById('portalsGrid'),
     demoBanner: document.getElementById('demoBanner'),
     retryLiveBtn: document.getElementById('retryLiveBtn'),
     resultsCount: document.getElementById('resultsCount'),
     enrichStatus: document.getElementById('enrichStatus'),
+    openMapBtn: document.getElementById('openMapBtn'),
     onlyEmailToggle: document.getElementById('onlyEmailToggle'),
+    onlyEmailLabel: document.getElementById('onlyEmailLabel'),
     onlyEmailWrap: document.getElementById('onlyEmailWrap'),
     onlySalaryToggle: document.getElementById('onlySalaryToggle'),
+    onlySalaryLabel: document.getElementById('onlySalaryLabel'),
     onlySalaryWrap: document.getElementById('onlySalaryWrap'),
     sortSelect: document.getElementById('sortSelect'),
     sourceFilterBar: document.getElementById('sourceFilterBar'),
@@ -66,20 +85,32 @@
     prevPageBtn: document.getElementById('prevPageBtn'),
     nextPageBtn: document.getElementById('nextPageBtn'),
     pageIndicator: document.getElementById('pageIndicator'),
+    footerAuthorText: document.getElementById('footerAuthorText'),
+    footerDataText: document.getElementById('footerDataText'),
     detailModal: document.getElementById('detailModal'),
     detailModalTitle: document.getElementById('detailModalTitle'),
     detailModalSub: document.getElementById('detailModalSub'),
     detailModalBody: document.getElementById('detailModalBody'),
     closeDetailModal: document.getElementById('closeDetailModal'),
     emailModal: document.getElementById('emailModal'),
+    emailModalTitle: document.getElementById('emailModalTitle'),
     emailModalSub: document.getElementById('emailModalSub'),
     emailModalRecipientCard: document.getElementById('emailModalRecipientCard'),
+    emailSubjectLabel: document.getElementById('emailSubjectLabel'),
+    emailBodyLabel: document.getElementById('emailBodyLabel'),
     emailSubjectInput: document.getElementById('emailSubjectInput'),
     emailBodyTextarea: document.getElementById('emailBodyTextarea'),
     copyEmailFullBtn: document.getElementById('copyEmailFullBtn'),
     openMailtoBtn: document.getElementById('openMailtoBtn'),
     markAppliedFromModalBtn: document.getElementById('markAppliedFromModalBtn'),
     closeEmailModal: document.getElementById('closeEmailModal'),
+    mapModal: document.getElementById('mapModal'),
+    mapModalTitle: document.getElementById('mapModalTitle'),
+    mapModalSub: document.getElementById('mapModalSub'),
+    mapLegendEmail: document.getElementById('mapLegendEmail'),
+    mapLegendSite: document.getElementById('mapLegendSite'),
+    vacanciesMap: document.getElementById('vacanciesMap'),
+    closeMapModal: document.getElementById('closeMapModal'),
     toast: document.getElementById('toast')
   };
 
@@ -116,14 +147,15 @@
 
   function formatMoney(num) {
     if (!num || isNaN(num)) return null;
-    return Math.round(Number(num)).toLocaleString('ru-RU') + ' €';
+    return `${I ? I.formatNumber(num) : Math.round(Number(num))} €`;
   }
 
   function formatSalaryRange(v) {
     if (!v.salary1 && !v.salary2 && !v.salary3) return null;
     const vals = [v.salary1, v.salary2, v.salary3].filter(x => x && !isNaN(x));
-    if (vals.length === 1) return `${formatMoney(vals[0])}/мес`;
-    return `${formatMoney(vals[0])} – ${formatMoney(vals[vals.length - 1])}/мес`;
+    const perM = t('perMonth');
+    if (vals.length === 1) return `${formatMoney(vals[0])}${perM}`;
+    return `${formatMoney(vals[0])} – ${formatMoney(vals[vals.length - 1])}${perM}`;
   }
 
   function formatPublishedBadge(iso) {
@@ -136,22 +168,16 @@
     const todayUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
     const diffDays = Math.round((todayUtc - pubUtc) / 86400000);
 
-    if (diffDays <= 0) {
-      return { text: `Сегодня (${dateStr})`, isFresh: true, rawDate: dateStr };
-    }
-    if (diffDays === 1) {
-      return { text: `Вчера (${dateStr})`, isFresh: true, rawDate: dateStr };
-    }
-    if (diffDays <= 7) {
-      return { text: `${dateStr} (${diffDays} дн. назад)`, isFresh: diffDays <= 3, rawDate: dateStr };
-    }
+    if (diffDays <= 0) return { text: `${t('today')} (${dateStr})`, isFresh: true, rawDate: dateStr };
+    if (diffDays === 1) return { text: `${t('yesterday')} (${dateStr})`, isFresh: true, rawDate: dateStr };
+    if (diffDays <= 7) return { text: `${dateStr} (${t('daysAgo', { n: diffDays })})`, isFresh: diffDays <= 3, rawDate: dateStr };
     return { text: dateStr, isFresh: false, rawDate: dateStr };
   }
 
   function copyToClipboard(text, message) {
     if (!text) return;
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(() => showToast(message || 'Скопировано!')).catch(() => fallbackCopy(text, message));
+      navigator.clipboard.writeText(text).then(() => showToast(message || t('toastCopied'))).catch(() => fallbackCopy(text, message));
     } else {
       fallbackCopy(text, message);
     }
@@ -166,18 +192,70 @@
     ta.select();
     try { document.execCommand('copy'); } catch (e) {}
     document.body.removeChild(ta);
-    showToast(message || 'Скопировано!');
+    showToast(message || t('toastCopied'));
   }
 
-  let wasAutocomplete = null;
-  let woAutocomplete = null;
+  function applyStaticTranslations() {
+    document.title = t('pageTitle');
+    el.brandSub.textContent = t('brandSub');
+    el.savedBtnLabel.textContent = t('savedBtn');
+    el.exportCsvBtn.textContent = t('exportCsvBtn');
+    el.heroTitle.textContent = t('heroTitle');
+    el.heroLead.innerHTML = t('heroLead');
+    el.wasInput.placeholder = t('wasPlaceholder');
+    el.woInput.placeholder = t('woPlaceholder');
+    el.searchBtn.textContent = t('searchBtn');
+    el.portalsTitle.textContent = t('portalsTitle');
+    el.portalsHint.textContent = t('portalsHint');
+    el.onlyEmailLabel.textContent = t('onlyEmail');
+    el.onlySalaryLabel.textContent = t('onlySalary');
+    el.resetFiltersBtn.textContent = t('resetFilters');
+    el.prevPageBtn.textContent = t('prevPage');
+    el.nextPageBtn.textContent = t('nextPage');
+    el.footerAuthorText.innerHTML = t('footerAuthor');
+    el.footerDataText.textContent = t('footerData');
+    el.emailModalTitle.textContent = t('emailModalTitle');
+    el.emailSubjectLabel.textContent = t('emailSubjectLabel');
+    el.emailBodyLabel.textContent = t('emailBodyLabel');
+    el.copyEmailFullBtn.textContent = t('btnCopyText');
+    el.openMailtoBtn.textContent = t('btnOpenMail');
+    el.markAppliedFromModalBtn.textContent = t('btnMarkApplied');
+    el.mapModalTitle.textContent = t('mapModalTitle');
+    el.mapLegendEmail.textContent = t('mapLegendEmail');
+    el.mapLegendSite.textContent = t('mapLegendSite');
 
-  function initControls() {
+    const radOpts = el.radiusSelect.options;
+    const radLabels = { '25': t('radius25'), '10': t('radius10'), '50': t('radius50'), '100': t('radius100'), '0': t('radiusAll') };
+    for (let i = 0; i < radOpts.length; i++) {
+      if (radLabels[radOpts[i].value]) radOpts[i].textContent = radLabels[radOpts[i].value];
+    }
+
+    const sortOpts = el.sortSelect.options;
+    const sortLabels = { email_first: t('sortEmailFirst'), newest: t('sortNewest'), salary_desc: t('sortSalaryDesc') };
+    for (let i = 0; i < sortOpts.length; i++) {
+      if (sortLabels[sortOpts[i].value]) sortOpts[i].textContent = sortLabels[sortOpts[i].value];
+    }
+
+    const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+    el.themeToggleBtn.textContent = isDark ? t('themeLight') : t('themeDark');
+
+    el.langSwitch.querySelectorAll('.lang-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.lang === (I ? I.getLang() : 'ru'));
+    });
+
+    updateModeLabel();
+    renderProfessionChips();
+    renderPortalsHub();
+  }
+
+  function renderProfessionChips() {
+    const chips = (I && I.dict().profChips) || window.POPULAR_PROFESSIONS;
+    el.professionChips.innerHTML = `<span class="quick-label">${escapeHtml(t('popularLabel'))}</span>`;
     const frag = document.createDocumentFragment();
-    window.POPULAR_PROFESSIONS.forEach(item => {
+    chips.forEach(item => {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'chip' + (item.query === state.was ? ' active' : '');
+      btn.className = 'chip' + (item.query.toLowerCase() === (el.wasInput.value || '').trim().toLowerCase() ? ' active' : '');
       btn.textContent = item.label;
       btn.dataset.query = item.query;
       btn.addEventListener('click', () => {
@@ -193,6 +271,10 @@
       frag.appendChild(btn);
     });
     el.professionChips.appendChild(frag);
+  }
+
+  function initControls() {
+    applyStaticTranslations();
     initAutocompletes();
     updateSavedCounter();
   }
@@ -205,7 +287,7 @@
       input: el.wasInput,
       dropdown: el.wasDropdown,
       clearBtn: el.wasClearBtn,
-      headerText: q => q.trim() ? 'Подходящие профессии (Аусбильдунг)' : 'Популярные профессии (можно писать по-русски или по-немецки)',
+      headerText: q => q.trim() ? t('acProfHeader') : t('acProfEmptyHeader'),
       getItems: q => S.filterProfessions(q),
       renderItem: (item, q) => `
         <div class="ac-item-text">
@@ -229,10 +311,10 @@
       input: el.woInput,
       dropdown: el.woDropdown,
       clearBtn: el.woClearBtn,
-      headerText: q => q.trim() ? 'Города и индексы Германии' : 'Крупные города Германии (или введите индекс PLZ)',
+      headerText: q => q.trim() ? t('acCityHeader') : t('acCityEmptyHeader'),
       getItems: q => S.filterCitiesLocal(q),
       fetchRemoteItems: async q => {
-        if (/[а-яё]/i.test(q)) return [];
+        if (/[а-яёіїєґ]/i.test(q)) return [];
         let res;
         if (state.mode === 'live') {
           res = await fetch(apiUrl(`/api/suggest-city?q=${encodeURIComponent(q)}`));
@@ -294,12 +376,13 @@
   function renderPortalsHub() {
     const was = (el.wasInput.value || '').trim();
     const wo = (el.woInput.value || '').trim();
+    const inFeedLabel = t('portalInFeed');
     el.portalsGrid.innerHTML = window.AUSBILDUNG_PORTALS.map(p => {
       const href = p.buildUrl(was, wo);
       const modeBadge = p.mode === 'live'
         ? '<span class="portal-mode live">LIVE</span>'
         : p.mode === 'aggregated'
-          ? '<span class="portal-mode">В ленте</span>'
+          ? `<span class="portal-mode">${escapeHtml(inFeedLabel)}</span>`
           : '';
       return `
         <a class="portal-pill" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(p.note)}">
@@ -329,33 +412,48 @@
     setMode(window.location.protocol === 'file:' ? 'demo' : 'static_web');
   }
 
-  function setMode(mode) {
-    state.mode = mode;
-    if (mode === 'live') {
+  function updateModeLabel() {
+    if (state.mode === 'live') {
       el.modePill.className = 'status-pill live';
-      el.modeText.textContent = 'Live API подключён';
+      el.modeText.textContent = t('statusLive');
       el.demoBanner.style.display = 'none';
-    } else if (mode === 'static_web') {
+    } else if (state.mode === 'static_web') {
       el.modePill.className = 'status-pill live';
-      el.modeText.textContent = 'Онлайн';
+      el.modeText.textContent = t('statusOnline');
       el.demoBanner.style.display = 'none';
-    } else {
+    } else if (state.mode === 'demo') {
       el.modePill.className = 'status-pill demo';
-      el.modeText.textContent = 'Офлайн-демо';
+      el.modeText.textContent = t('statusDemo');
       el.demoBanner.style.display = 'flex';
+    } else {
+      el.modeText.textContent = t('statusConnecting');
     }
   }
 
+  function setMode(mode) {
+    state.mode = mode;
+    updateModeLabel();
+  }
+
+  function resolveCoords(lat, lng, city) {
+    if (typeof lat === 'number' && typeof lng === 'number' && !isNaN(lat) && !isNaN(lng)) {
+      return { lat, lng };
+    }
+    const fallback = window.AusbildungSuggestions && window.AusbildungSuggestions.lookupCityCoords(city);
+    if (fallback) return { lat: fallback[0], lng: fallback[1] };
+    return { lat: null, lng: null };
+  }
+
   function normalizeBaJob(raw) {
-    const loc = raw.stellenlokationen && raw.stellenlokationen[0] && raw.stellenlokationen[0].adresse
-      ? raw.stellenlokationen[0].adresse
-      : {};
+    const firstLoc = raw.stellenlokationen && raw.stellenlokationen[0];
+    const loc = (firstLoc && firstLoc.adresse) || {};
     const source = window.AusbildungExtractor.detectSourcePortal(raw.externeURL, raw.allianzpartnerName);
     const refnr = raw.referenznummer || raw.refnr || '';
     const defaultUrl = refnr ? `https://www.arbeitsagentur.de/jobsuche/jobdetail/${encodeURIComponent(refnr)}` : 'https://www.arbeitsagentur.de/jobsuche/';
-    const company = raw.firma || 'Компания не указана';
+    const company = raw.firma || '—';
     const city = loc.ort || '';
     const plz = loc.plz || '';
+    const coords = resolveCoords(firstLoc && firstLoc.breite, firstLoc && firstLoc.laenge, city);
 
     return {
       id: 'ba_' + refnr,
@@ -368,6 +466,8 @@
       plz,
       region: loc.region ? formatRegion(loc.region) : '',
       street: loc.strasse || null,
+      lat: coords.lat,
+      lng: coords.lng,
       startDate: raw.eintrittszeitraum ? raw.eintrittszeitraum.von : null,
       publishedDate: raw.datumErsteVeroeffentlichung || (raw.veroeffentlichungszeitraum && raw.veroeffentlichungszeitraum.von) || '',
       updatedDate: raw.aenderungsdatum ? String(raw.aenderungsdatum).slice(0, 10) : '',
@@ -384,13 +484,14 @@
       contact: {
         emails: [],
         primaryEmail: null,
-        recipient: `Отдел кадров — ${company}`,
+        recipient: null,
         phone: null,
         deadline: null,
         germanLevel: null,
-        schoolDegree: null,
-        benefits: [],
-        shortSummary: '',
+        degreeCode: null,
+        benefitTokens: [],
+        companyInfo: window.AusbildungExtractor.extractCompanyInfo('', raw, { company }, []),
+        descSnippet: '',
         fullDescription: ''
       }
     };
@@ -413,6 +514,7 @@
       company: raw.company_name,
       city: raw.location
     });
+    const coords = resolveCoords(null, null, raw.location);
 
     return {
       id: 'an_' + (raw.slug || Math.random().toString(36).slice(2)),
@@ -420,13 +522,16 @@
       refnr: raw.slug || '',
       title: raw.title || 'Ausbildung',
       profession: (raw.tags && raw.tags.join(', ')) || 'Ausbildung',
-      company: raw.company_name || 'Компания',
+      company: raw.company_name || '—',
       city: raw.location || 'Deutschland',
       plz: '',
       region: '',
       street: null,
+      lat: coords.lat,
+      lng: coords.lng,
       startDate: null,
       publishedDate: raw.created_at ? new Date(raw.created_at * 1000).toISOString().slice(0, 10) : '',
+      updatedDate: '',
       salary1: null,
       salary2: null,
       salary3: null,
@@ -483,7 +588,7 @@
       let fallbackItems = window.FALLBACK_VACANCIES.map(v => JSON.parse(JSON.stringify(v)));
       if (q) {
         const filtered = fallbackItems.filter(v =>
-          `${v.title} ${v.profession} ${v.company} ${v.contact.shortSummary}`.toLowerCase().includes(q)
+          `${v.title} ${v.profession} ${v.company} ${v.contact.shortSummary || ''}`.toLowerCase().includes(q)
         );
         if (filtered.length > 0) fallbackItems = filtered;
       }
@@ -536,8 +641,7 @@
           const cityLower = state.wo.toLowerCase();
           const matchedAn = rawList.filter(j => {
             const blob = `${j.title || ''} ${(j.tags || []).join(' ')} ${j.description || ''}`.toLowerCase();
-            const isAusb = /(ausbildung|azubi|auszubildend|duales studium)/i.test(blob);
-            if (!isAusb) return false;
+            if (!/(ausbildung|azubi|auszubildend|duales studium)/i.test(blob)) return false;
             if (qLower && !blob.includes(qLower)) return false;
             if (cityLower && !(String(j.location || '').toLowerCase().includes(cityLower))) return false;
             return true;
@@ -556,7 +660,7 @@
     } catch (err) {
       if (token !== state.searchToken) return;
       state.isLoading = false;
-      showToast('Не удалось загрузить данные с сервера. Проверьте подключение.');
+      showToast(t('toastFetchErr'));
       state.vacancies = [];
       renderAll();
     }
@@ -592,6 +696,10 @@
                 v.source = window.AusbildungExtractor.detectSourcePortal(det.externeURL, det.allianzpartnerName);
               }
               if (v.contact.street) v.street = v.contact.street;
+              if (v.contact.lat && v.contact.lng) {
+                v.lat = v.contact.lat;
+                v.lng = v.contact.lng;
+              }
             }
             v.detailsLoaded = true;
             v.detailsLoading = false;
@@ -612,13 +720,13 @@
   function updateEnrichBanner() {
     if (state.enrichingCount > 0) {
       el.enrichStatus.style.display = 'inline-flex';
-      el.enrichStatus.textContent = `⏳ Извлекаем почту и контакты (${state.enrichingCount})…`;
+      el.enrichStatus.textContent = t('enriching', { n: state.enrichingCount });
     } else {
       const list = getActiveDataset();
       const withEmail = list.filter(v => v.contact && v.contact.primaryEmail).length;
       if (list.length > 0) {
         el.enrichStatus.style.display = 'inline-flex';
-        el.enrichStatus.textContent = `✉️ Прямой E-mail найден: ${withEmail} из ${list.length}`;
+        el.enrichStatus.textContent = t('directEmailFound', { with: withEmail, total: list.length });
       } else {
         el.enrichStatus.style.display = 'none';
       }
@@ -627,7 +735,7 @@
 
   async function extractExternalEmail(vacancy) {
     if (!vacancy || !vacancy.externeUrl || state.mode !== 'live') {
-      showToast('Доступно в живом режиме (через start.bat)');
+      showToast(t('toastLiveOnly'));
       return;
     }
     vacancy.extractingExternal = true;
@@ -641,13 +749,13 @@
           vacancy.contact.primaryEmail = data.emails[0];
           const rec = window.AusbildungExtractor.extractRecipient(data.text || '', vacancy.company, data.emails);
           if (rec) vacancy.contact.recipient = rec;
-          showToast(`Найден e-mail: ${data.emails[0]}`);
+          showToast(t('toastEmailFound', { email: data.emails[0] }));
         } else {
-          showToast('На странице сайта почта скрыта — отклик через форму портала');
+          showToast(t('toastEmailHidden'));
         }
       }
     } catch (e) {
-      showToast('Не удалось прочитать внешнюю страницу');
+      showToast(t('toastExtractErr'));
     } finally {
       vacancy.extractingExternal = false;
       updateEnrichBanner();
@@ -656,9 +764,7 @@
   }
 
   function getActiveDataset() {
-    if (state.showingSavedOnly) {
-      return Object.values(state.savedMap);
-    }
+    if (state.showingSavedOnly) return Object.values(state.savedMap);
     return state.vacancies;
   }
 
@@ -692,10 +798,11 @@
   }
 
   function renderLoadingState() {
-    el.resultsCount.textContent = 'Ищем вакансии по всем базам…';
+    el.resultsCount.textContent = t('loadingList');
     el.enrichStatus.style.display = 'none';
     el.emptyState.style.display = 'none';
     el.paginationBar.style.display = 'none';
+    el.openMapBtn.textContent = t('mapBtn');
     el.cardsGrid.innerHTML = Array.from({ length: 6 }).map(() => `
       <article class="card">
         <div class="loading-shimmer" style="width: 35%; height: 18px;"></div>
@@ -726,7 +833,7 @@
     }
 
     const pills = [
-      `<button type="button" class="chip ${state.activeSource === 'all' ? 'active' : ''}" data-source="all">Все сайты (${base.length})</button>`
+      `<button type="button" class="chip ${state.activeSource === 'all' ? 'active' : ''}" data-source="all">${escapeHtml(t('allSites'))} (${base.length})</button>`
     ].concat(entries.map(s => `
       <button type="button" class="chip ${state.activeSource === s.id ? 'active' : ''}" data-source="${escapeHtml(s.id)}">
         ${escapeHtml(s.name)} (${s.count})
@@ -748,29 +855,34 @@
     renderSourceFilterBar();
     renderCards();
     renderPagination();
+    if (el.mapModal.classList.contains('open') && mapInstance) {
+      renderMapMarkers();
+    }
   }
 
   function renderCards() {
     const filtered = getFilteredVacancies();
     const base = getActiveDataset();
+    const mappedCount = filtered.filter(v => getVacancyCoords(v) !== null).length;
+    el.openMapBtn.textContent = mappedCount > 0 ? `${t('mapBtn')} (${mappedCount})` : t('mapBtn');
 
     if (state.showingSavedOnly) {
-      el.resultsCount.textContent = `Мой список: ${filtered.length} из ${base.length} сохранённых`;
+      el.resultsCount.textContent = t('myListCount', { shown: filtered.length, total: base.length });
     } else if (state.totalUpstream > base.length) {
-      el.resultsCount.textContent = `Показано ${filtered.length} из ${state.totalUpstream.toLocaleString('ru-RU')} найденных мест`;
+      el.resultsCount.textContent = t('shownOfTotal', { shown: filtered.length, total: I ? I.formatNumber(state.totalUpstream) : state.totalUpstream });
     } else {
-      el.resultsCount.textContent = `Найдено мест: ${filtered.length}`;
+      el.resultsCount.textContent = t('foundCount', { count: filtered.length });
     }
 
     if (filtered.length === 0) {
       el.cardsGrid.innerHTML = '';
       el.emptyState.style.display = 'block';
       if (state.showingSavedOnly && base.length === 0) {
-        el.emptyTitle.textContent = 'Ваш список пока пуст';
-        el.emptyDesc.textContent = 'Нажмите ☆ на любой карточке, чтобы сохранить фирму и почту для отклика.';
+        el.emptyTitle.textContent = t('emptySavedTitle');
+        el.emptyDesc.textContent = t('emptySavedDesc');
       } else {
-        el.emptyTitle.textContent = 'Нет вакансий по выбранным фильтрам';
-        el.emptyDesc.textContent = 'Снимите фильтр «Только с E-mail» или измените запрос — также можно открыть запрос напрямую на 14 порталах выше.';
+        el.emptyTitle.textContent = t('emptyFilterTitle');
+        el.emptyDesc.textContent = t('emptyFilterDesc');
       }
       return;
     }
@@ -795,7 +907,7 @@
       if (appliedBtn) appliedBtn.addEventListener('click', () => toggleApplied(v));
 
       const copyBtn = card.querySelector('.js-copy-email');
-      if (copyBtn) copyBtn.addEventListener('click', () => copyToClipboard(v.contact.primaryEmail, `E-mail скопирован: ${v.contact.primaryEmail}`));
+      if (copyBtn) copyBtn.addEventListener('click', () => copyToClipboard(v.contact.primaryEmail, t('toastEmailCopied', { email: v.contact.primaryEmail })));
 
       const writeBtn = card.querySelector('.js-write-email');
       if (writeBtn) writeBtn.addEventListener('click', () => openEmailModal(v));
@@ -803,6 +915,29 @@
       const extBtn = card.querySelector('.js-extract-ext');
       if (extBtn) extBtn.addEventListener('click', () => extractExternalEmail(v));
     });
+  }
+
+  function buildCompanyRowHtml(v) {
+    const c = v.contact || {};
+    const ci = c.companyInfo || window.AusbildungExtractor.extractCompanyInfo(c.fullDescription || '', null, v, c.emails || []);
+    const typeLabel = window.AusbildungExtractor.getLocalizedCompanyType(ci.typeKey);
+    const sizeHtml = ci.size ? `<span class="company-size-tag">${escapeHtml(t('employees', { n: ci.size }))}</span>` : '';
+    const siteHtml = ci.website ? `<a class="company-site-link" href="${escapeHtml(ci.website)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t('websiteLink'))}</a>` : '';
+    const aboutHtml = ci.about ? `<p class="company-about-text">${escapeHtml(ci.about)}</p>` : '';
+
+    return `
+      <div class="contact-row">
+        <span class="contact-label">${escapeHtml(t('lblAboutFirm'))}</span>
+        <div>
+          <div class="company-meta-line">
+            <span class="company-type-tag">${escapeHtml(typeLabel)}</span>
+            ${sizeHtml}
+            ${siteHtml}
+          </div>
+          ${aboutHtml}
+        </div>
+      </div>
+    `;
   }
 
   function renderCardHtml(v) {
@@ -815,33 +950,35 @@
     const pubInfo = formatPublishedBadge(v.publishedDate);
     const locParts = [v.plz, v.city].filter(Boolean).join(' ');
     const fullCompanyLoc = [locParts, v.street].filter(Boolean).join(', ');
+    const isEnriching = v.detailsLoading || (!v.detailsLoaded && v.origin === 'ba');
 
     let emailContentHtml = '';
-    if (v.detailsLoading || (!v.detailsLoaded && v.origin === 'ba')) {
-      emailContentHtml = `<span class="loading-shimmer"></span>`;
+    if (isEnriching) {
+      emailContentHtml = '<span class="loading-shimmer"></span>';
     } else if (hasEmail) {
       emailContentHtml = `
         <div class="email-line">
           <span class="email-pill">${escapeHtml(c.primaryEmail)}</span>
-          <button type="button" class="btn btn-xs js-copy-email" title="Скопировать e-mail">📋 Копировать</button>
+          <button type="button" class="btn btn-xs js-copy-email">${escapeHtml(t('btnCopy'))}</button>
         </div>
       `;
     } else {
       const canProbeExternal = v.externeUrl && state.mode === 'live';
       emailContentHtml = `
         <div class="no-email-note">
-          <span>Отклик через сайт фирмы</span>
-          ${canProbeExternal ? `<button type="button" class="btn btn-xs js-extract-ext" ${v.extractingExternal ? 'disabled' : ''}>${v.extractingExternal ? '⏳ Ищем…' : '🔎 Найти e-mail на сайте'}</button>` : ''}
+          <span>${escapeHtml(t('applyViaSite'))}</span>
+          ${canProbeExternal ? `<button type="button" class="btn btn-xs js-extract-ext" ${v.extractingExternal ? 'disabled' : ''}>${escapeHtml(v.extractingExternal ? t('btnSearching') : t('btnFindEmail'))}</button>` : ''}
         </div>
       `;
     }
 
-    const recipientHtml = (v.detailsLoading || (!v.detailsLoaded && v.origin === 'ba'))
-      ? `<span class="loading-shimmer" style="width: 140px;"></span>`
-      : escapeHtml(c.recipient || `Отдел кадров — ${v.company}`);
+    const recipientText = c.recipient || `${t('hrFallback')} — ${v.company}`;
+    const recipientHtml = isEnriching
+      ? '<span class="loading-shimmer" style="width: 140px;"></span>'
+      : escapeHtml(recipientText);
 
-    const summaryText = c.shortSummary
-      || `Дуальное обучение «${v.profession || v.title}» в ${v.company}${v.city ? ` (${v.city})` : ''}.`;
+    const summaryText = window.AusbildungExtractor.formatLocalizedSummary(v);
+    const benefits = window.AusbildungExtractor.getLocalizedBenefits(c.benefitTokens || c.benefits || []);
 
     return `
       <article class="card ${isApplied ? 'is-applied' : ''}" data-card-id="${escapeHtml(v.id)}">
@@ -852,37 +989,38 @@
                 <span class="portal-dot" style="background:${v.source ? v.source.color : '#1D4ED8'}"></span>
                 ${escapeHtml(v.source ? v.source.name : 'Arbeitsagentur')}
               </span>
-              ${pubInfo ? `<span class="date-badge ${pubInfo.isFresh ? 'fresh' : ''}" title="Дата загрузки объявления">🕒 Загружено: ${escapeHtml(pubInfo.text)}</span>` : ''}
-              ${startText ? `<span class="source-badge">📅 Старт: ${escapeHtml(startText)}</span>` : ''}
-              ${isApplied ? `<span class="applied-badge">✓ Отправлено</span>` : ''}
+              ${pubInfo ? `<span class="date-badge ${pubInfo.isFresh ? 'fresh' : ''}">🕒 ${escapeHtml(t('badgeUploaded'))}: ${escapeHtml(pubInfo.text)}</span>` : ''}
+              ${startText ? `<span class="source-badge">📅 ${escapeHtml(t('badgeStart'))}: ${escapeHtml(startText)}</span>` : ''}
+              ${isApplied ? `<span class="applied-badge">${escapeHtml(t('badgeApplied'))}</span>` : ''}
             </div>
             <h3 class="card-title">${escapeHtml(v.title)}</h3>
           </div>
           <div class="card-actions-top">
-            <button type="button" class="icon-btn js-save-btn ${isSaved ? 'saved' : ''}" title="${isSaved ? 'Убрать из списка' : 'Сохранить в мой список'}">${isSaved ? '★' : '☆'}</button>
-            <button type="button" class="icon-btn js-applied-btn ${isApplied ? 'applied' : ''}" title="${isApplied ? 'Снять отметку «Отправлено»' : 'Отметить как «Отправлено»'}">✓</button>
+            <button type="button" class="icon-btn js-save-btn ${isSaved ? 'saved' : ''}">${isSaved ? '★' : '☆'}</button>
+            <button type="button" class="icon-btn js-applied-btn ${isApplied ? 'applied' : ''}">✓</button>
           </div>
         </div>
 
         <div class="contact-box ${hasEmail ? 'has-email' : ''}">
           <div class="contact-row">
-            <span class="contact-label">🏢 Фирма</span>
+            <span class="contact-label">${escapeHtml(t('lblFirm'))}</span>
             <span class="contact-value">
               ${escapeHtml(v.company)}
               ${fullCompanyLoc ? `<span class="contact-sub"> · ${escapeHtml(fullCompanyLoc)}</span>` : ''}
             </span>
           </div>
+          ${buildCompanyRowHtml(v)}
           <div class="contact-row">
-            <span class="contact-label">👤 Кому слать</span>
+            <span class="contact-label">${escapeHtml(t('lblRecipient'))}</span>
             <span class="contact-value">${recipientHtml}</span>
           </div>
           <div class="contact-row">
-            <span class="contact-label">✉️ Почта</span>
+            <span class="contact-label">${escapeHtml(t('lblEmail'))}</span>
             <div>${emailContentHtml}</div>
           </div>
           ${c.phone ? `
           <div class="contact-row">
-            <span class="contact-label">📞 Телефон</span>
+            <span class="contact-label">${escapeHtml(t('lblPhone'))}</span>
             <span class="contact-value" style="font-family:var(--font-mono); font-size:12.5px;">${escapeHtml(c.phone)}</span>
           </div>` : ''}
         </div>
@@ -892,20 +1030,20 @@
         <div class="meta-pills">
           ${salaryText ? `<span class="meta-pill salary">💶 ${escapeHtml(salaryText)}</span>` : ''}
           ${c.germanLevel ? `<span class="meta-pill lang">🇩🇪 ${escapeHtml(c.germanLevel)}</span>` : ''}
-          ${c.deadline ? `<span class="meta-pill deadline">⏰ До ${escapeHtml(c.deadline)}</span>` : ''}
-          ${(c.benefits || []).slice(0, 3).map(b => `<span class="meta-pill">${escapeHtml(b)}</span>`).join('')}
+          ${c.deadline ? `<span class="meta-pill deadline">⏰ ${escapeHtml(c.deadline)}</span>` : ''}
+          ${benefits.slice(0, 3).map(b => `<span class="meta-pill">${escapeHtml(b)}</span>`).join('')}
         </div>
 
         <div class="card-footer">
           <div class="card-footer-left">
             ${hasEmail
-              ? `<button type="button" class="btn btn-emerald btn-sm js-write-email">✉️ Написать Bewerbung</button>`
-              : `<a class="btn btn-primary btn-sm" href="${escapeHtml(v.url)}" target="_blank" rel="noopener noreferrer">Откликнуться на сайте ↗</a>`
+              ? `<button type="button" class="btn btn-emerald btn-sm js-write-email">${escapeHtml(t('btnWriteBewerbung'))}</button>`
+              : `<a class="btn btn-primary btn-sm" href="${escapeHtml(v.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t('btnApplySite'))}</a>`
             }
           </div>
           <div class="card-footer-right">
-            <button type="button" class="btn btn-sm js-detail-btn">Подробнее</button>
-            <a class="btn btn-ghost btn-sm" href="${escapeHtml(v.url)}" target="_blank" rel="noopener noreferrer" title="Открыть оригинал">Оригинал ↗</a>
+            <button type="button" class="btn btn-sm js-detail-btn">${escapeHtml(t('btnDetails'))}</button>
+            <a class="btn btn-ghost btn-sm" href="${escapeHtml(v.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t('btnOriginal'))}</a>
           </div>
         </div>
       </article>
@@ -921,16 +1059,16 @@
     el.paginationBar.style.display = 'flex';
     el.prevPageBtn.disabled = state.page <= 1;
     el.nextPageBtn.disabled = state.page >= maxPages;
-    el.pageIndicator.textContent = `Страница ${state.page} из ${maxPages.toLocaleString('ru-RU')}`;
+    el.pageIndicator.textContent = t('pageOf', { page: state.page, max: I ? I.formatNumber(maxPages) : maxPages });
   }
 
   function toggleSaved(v) {
     if (state.savedMap[v.id]) {
       delete state.savedMap[v.id];
-      showToast('Удалено из вашего списка');
+      showToast(t('toastRemoved'));
     } else {
       state.savedMap[v.id] = JSON.parse(JSON.stringify(v));
-      showToast('Сохранено в «Мой список»');
+      showToast(t('toastSaved'));
     }
     saveStorage(STORAGE_SAVED, state.savedMap);
     renderAll();
@@ -939,14 +1077,14 @@
   function toggleApplied(v) {
     if (state.appliedMap[v.id]) {
       delete state.appliedMap[v.id];
-      showToast('Отметка «Отправлено» снята');
+      showToast(t('toastUnapplied'));
     } else {
       state.appliedMap[v.id] = new Date().toISOString().slice(0, 10);
       if (!state.savedMap[v.id]) {
         state.savedMap[v.id] = JSON.parse(JSON.stringify(v));
         saveStorage(STORAGE_SAVED, state.savedMap);
       }
-      showToast('Отмечено как «Отправлено» ✓');
+      showToast(t('toastApplied'));
     }
     saveStorage(STORAGE_APPLIED, state.appliedMap);
     renderAll();
@@ -960,16 +1098,20 @@
 
   async function openDetailModal(v) {
     el.detailModalTitle.textContent = v.title;
-    el.detailModalSub.textContent = `${v.company} · ${[v.plz, v.city].filter(Boolean).join(' ')} · Источник: ${v.source ? v.source.name : 'Arbeitsagentur'}`;
+    el.detailModalSub.textContent = `${v.company} · ${[v.plz, v.city].filter(Boolean).join(' ')} · ${v.source ? v.source.name : 'Arbeitsagentur'}`;
     el.detailModal.classList.add('open');
 
     if (v.origin === 'ba' && !v.detailsLoaded && state.mode === 'live') {
-      el.detailModalBody.innerHTML = '<div style="padding:18px; color: var(--ink-muted);">⏳ Загружаем полное описание и контакты…</div>';
+      el.detailModalBody.innerHTML = `<div style="padding:18px; color: var(--ink-muted);">${escapeHtml(t('modalLoadingDetails'))}</div>`;
       try {
         const res = await fetch(apiUrl(`/api/details?refnr=${encodeURIComponent(v.refnr)}`));
         if (res.ok) {
           const det = await res.json();
           v.contact = window.AusbildungExtractor.extractFromDetails(det, v);
+          if (v.contact.lat && v.contact.lng) {
+            v.lat = v.contact.lat;
+            v.lng = v.contact.lng;
+          }
           v.detailsLoaded = true;
           renderAll();
         }
@@ -977,55 +1119,74 @@
     }
 
     const c = v.contact || {};
+    const ci = c.companyInfo || window.AusbildungExtractor.extractCompanyInfo(c.fullDescription || '', null, v, c.emails || []);
+    const typeLabel = window.AusbildungExtractor.getLocalizedCompanyType(ci.typeKey);
+    const degLabel = window.AusbildungExtractor.getLocalizedDegree(c.degreeCode);
     const salaryLines = [
-      v.salary1 ? `1-й год: ${formatMoney(v.salary1)}` : null,
-      v.salary2 ? `2-й год: ${formatMoney(v.salary2)}` : null,
-      v.salary3 ? `3-й год: ${formatMoney(v.salary3)}` : null
+      v.salary1 ? `${t('yearLabel', { n: 1 })}: ${formatMoney(v.salary1)}` : null,
+      v.salary2 ? `${t('yearLabel', { n: 2 })}: ${formatMoney(v.salary2)}` : null,
+      v.salary3 ? `${t('yearLabel', { n: 3 })}: ${formatMoney(v.salary3)}` : null
     ].filter(Boolean).join(' · ');
+
+    const pubInfo = formatPublishedBadge(v.publishedDate);
+    const updatedPart = v.updatedDate && v.updatedDate !== v.publishedDate
+      ? ` (${t('updatedWord')} ${window.AusbildungExtractor.formatDateDE(v.updatedDate)})`
+      : '';
 
     el.detailModalBody.innerHTML = `
       <div class="contact-box ${c.primaryEmail ? 'has-email' : ''}">
         <div class="contact-row">
-          <span class="contact-label">🏢 Фирма</span>
+          <span class="contact-label">${escapeHtml(t('lblFirm'))}</span>
           <span class="contact-value">${escapeHtml(v.company)}</span>
         </div>
         <div class="contact-row">
-          <span class="contact-label">📍 Адрес</span>
-          <span class="contact-value">${escapeHtml([v.street, v.plz, v.city, v.region].filter(Boolean).join(', ') || 'Германия')}</span>
+          <span class="contact-label">${escapeHtml(t('lblAddress'))}</span>
+          <span class="contact-value">${escapeHtml([v.street, v.plz, v.city, v.region].filter(Boolean).join(', ') || 'Deutschland')}</span>
         </div>
         <div class="contact-row">
-          <span class="contact-label">👤 Кому слать</span>
-          <span class="contact-value">${escapeHtml(c.recipient || 'Отдел кадров')}</span>
+          <span class="contact-label">${escapeHtml(t('lblRecipient'))}</span>
+          <span class="contact-value">${escapeHtml(c.recipient || `${t('hrFallback')} — ${v.company}`)}</span>
         </div>
         <div class="contact-row">
-          <span class="contact-label">✉️ Почта</span>
+          <span class="contact-label">${escapeHtml(t('lblEmail'))}</span>
           <div class="email-line">
             ${c.emails && c.emails.length > 0
               ? c.emails.map(em => `<span class="email-pill">${escapeHtml(em)}</span>`).join('')
-              : '<span style="color:var(--ink-secondary)">Подача через онлайн-форму сайта</span>'}
+              : `<span style="color:var(--ink-secondary)">${escapeHtml(t('applyViaSite'))}</span>`}
           </div>
         </div>
-        ${c.phone ? `<div class="contact-row"><span class="contact-label">📞 Телефон</span><span class="contact-value">${escapeHtml(c.phone)}</span></div>` : ''}
-        ${v.publishedDate ? `<div class="contact-row"><span class="contact-label">🕒 Загружено</span><span class="contact-value">${escapeHtml(formatPublishedBadge(v.publishedDate).text)}${v.updatedDate && v.updatedDate !== v.publishedDate ? ` (обновлено ${escapeHtml(window.AusbildungExtractor.formatDateDE(v.updatedDate))})` : ''}</span></div>` : ''}
-        ${salaryLines ? `<div class="contact-row"><span class="contact-label">💶 Зарплата</span><span class="contact-value">${escapeHtml(salaryLines)}</span></div>` : ''}
-        ${c.schoolDegree ? `<div class="contact-row"><span class="contact-label">🎓 Школа</span><span class="contact-value">${escapeHtml(c.schoolDegree)}</span></div>` : ''}
-        ${c.germanLevel ? `<div class="contact-row"><span class="contact-label">🇩🇪 Язык</span><span class="contact-value">${escapeHtml(c.germanLevel)}</span></div>` : ''}
-        ${c.deadline ? `<div class="contact-row"><span class="contact-label">⏰ Срок подачи</span><span class="contact-value">${escapeHtml(c.deadline)}</span></div>` : ''}
+        ${c.phone ? `<div class="contact-row"><span class="contact-label">${escapeHtml(t('lblPhone'))}</span><span class="contact-value">${escapeHtml(c.phone)}</span></div>` : ''}
+        ${pubInfo ? `<div class="contact-row"><span class="contact-label">${escapeHtml(t('lblUploaded'))}</span><span class="contact-value">${escapeHtml(pubInfo.text + updatedPart)}</span></div>` : ''}
+        ${salaryLines ? `<div class="contact-row"><span class="contact-label">${escapeHtml(t('lblSalary'))}</span><span class="contact-value">${escapeHtml(salaryLines)}</span></div>` : ''}
+        ${degLabel ? `<div class="contact-row"><span class="contact-label">${escapeHtml(t('lblSchool'))}</span><span class="contact-value">${escapeHtml(degLabel)}</span></div>` : ''}
+        ${c.germanLevel ? `<div class="contact-row"><span class="contact-label">${escapeHtml(t('lblLang'))}</span><span class="contact-value">${escapeHtml(c.germanLevel)}</span></div>` : ''}
+        ${c.deadline ? `<div class="contact-row"><span class="contact-label">${escapeHtml(t('lblDeadline'))}</span><span class="contact-value">${escapeHtml(c.deadline)}</span></div>` : ''}
       </div>
 
       <div>
-        <div class="modal-section-title">Краткая выжимка</div>
-        <p style="margin:0; font-size:14px; color:var(--ink);">${escapeHtml(c.shortSummary || '—')}</p>
+        <div class="modal-section-title">${escapeHtml(t('modalCompanyTitle'))}</div>
+        <div class="company-meta-line" style="margin-bottom:6px;">
+          <span class="company-type-tag">${escapeHtml(typeLabel)}</span>
+          ${ci.size ? `<span class="company-size-tag">${escapeHtml(t('employees', { n: ci.size }))}</span>` : ''}
+          ${ci.website ? `<a class="company-site-link" href="${escapeHtml(ci.website)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t('websiteLink'))}</a>` : ''}
+          ${ci.kununuUrl ? `<a class="company-site-link" href="${escapeHtml(ci.kununuUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t('reviewsLink'))}</a>` : ''}
+        </div>
+        ${ci.about ? `<p style="margin:0; font-size:13.8px; color:var(--ink-secondary);">${escapeHtml(ci.about)}</p>` : ''}
       </div>
 
       <div>
-        <div class="modal-section-title">Полный текст объявления</div>
-        <div class="full-desc">${escapeHtml(c.fullDescription || 'Полный текст доступен на странице оригинала.')}</div>
+        <div class="modal-section-title">${escapeHtml(t('modalSummaryTitle'))}</div>
+        <p style="margin:0; font-size:14px; color:var(--ink);">${escapeHtml(window.AusbildungExtractor.formatLocalizedSummary(v))}</p>
+      </div>
+
+      <div>
+        <div class="modal-section-title">${escapeHtml(t('modalFullDescTitle'))}</div>
+        <div class="full-desc">${escapeHtml(c.fullDescription || t('modalFullDescFallback'))}</div>
       </div>
 
       <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end;">
-        ${c.primaryEmail ? `<button type="button" class="btn btn-emerald btn-sm" id="modalOpenBewerbung">✉️ Написать письмо (Bewerbung)</button>` : ''}
-        <a class="btn btn-primary btn-sm" href="${escapeHtml(v.url)}" target="_blank" rel="noopener noreferrer">Открыть оригинал ↗</a>
+        ${c.primaryEmail ? `<button type="button" class="btn btn-emerald btn-sm" id="modalOpenBewerbung">${escapeHtml(t('btnWriteBewerbung'))}</button>` : ''}
+        <a class="btn btn-primary btn-sm" href="${escapeHtml(v.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t('btnOriginal'))}</a>
       </div>
     `;
 
@@ -1046,18 +1207,18 @@
     el.emailModalSub.textContent = `${v.company} · ${v.title}`;
     el.emailModalRecipientCard.innerHTML = `
       <div class="contact-row">
-        <span class="contact-label">🏢 Фирма</span>
+        <span class="contact-label">${escapeHtml(t('lblFirm'))}</span>
         <span class="contact-value">${escapeHtml(v.company)}</span>
       </div>
       <div class="contact-row">
-        <span class="contact-label">👤 Получатель</span>
-        <span class="contact-value">${escapeHtml(c.recipient || 'Отдел кадров')}</span>
+        <span class="contact-label">${escapeHtml(t('lblRecipient'))}</span>
+        <span class="contact-value">${escapeHtml(c.recipient || t('hrShort'))}</span>
       </div>
       <div class="contact-row">
-        <span class="contact-label">✉️ Почта</span>
+        <span class="contact-label">${escapeHtml(t('lblEmail'))}</span>
         <div class="email-line">
           <span class="email-pill">${escapeHtml(tpl.to)}</span>
-          <button type="button" class="btn btn-xs" id="modalCopyAddrBtn">📋 Копировать адрес</button>
+          <button type="button" class="btn btn-xs" id="modalCopyAddrBtn">${escapeHtml(t('btnCopyAddr'))}</button>
         </div>
       </div>
     `;
@@ -1068,7 +1229,7 @@
 
     const copyAddr = document.getElementById('modalCopyAddrBtn');
     if (copyAddr) {
-      copyAddr.addEventListener('click', () => copyToClipboard(tpl.to, `E-mail скопирован: ${tpl.to}`));
+      copyAddr.addEventListener('click', () => copyToClipboard(tpl.to, t('toastEmailCopied', { email: tpl.to })));
     }
 
     el.emailModal.classList.add('open');
@@ -1083,18 +1244,168 @@
     el.openMailtoBtn.href = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(body)}`;
   }
 
+  function getVacancyCoords(v) {
+    if (typeof v.lat === 'number' && typeof v.lng === 'number' && !isNaN(v.lat) && !isNaN(v.lng)) {
+      return [v.lat, v.lng];
+    }
+    const fallback = window.AusbildungSuggestions && window.AusbildungSuggestions.lookupCityCoords(v.city);
+    return fallback || null;
+  }
+
+  function loadLeaflet() {
+    if (window.L) return Promise.resolve(window.L);
+    if (leafletPromise) return leafletPromise;
+
+    leafletPromise = new Promise((resolve, reject) => {
+      const link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+      document.head.appendChild(link);
+
+      const script = document.createElement('script');
+      script.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+      script.onload = () => resolve(window.L);
+      script.onerror = () => {
+        leafletPromise = null;
+        reject(new Error('Leaflet failed to load'));
+      };
+      document.head.appendChild(script);
+    });
+
+    return leafletPromise;
+  }
+
+  async function openMapModal() {
+    el.mapModal.classList.add('open');
+    const filtered = getFilteredVacancies();
+    const mapped = filtered.filter(v => getVacancyCoords(v) !== null);
+    el.mapModalSub.textContent = t('mapCountNote', { shown: mapped.length, total: filtered.length });
+
+    if (!mapInstance) {
+      el.vacanciesMap.innerHTML = `<div class="map-placeholder">${escapeHtml(t('mapLoading'))}</div>`;
+    }
+
+    try {
+      const L = await loadLeaflet();
+      if (!mapInstance) {
+        el.vacanciesMap.innerHTML = '';
+        mapInstance = L.map(el.vacanciesMap, { zoomControl: true }).setView([51.1657, 10.4515], 6);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 18,
+          attribution: '&copy; OpenStreetMap'
+        }).addTo(mapInstance);
+        mapLayerGroup = L.layerGroup().addTo(mapInstance);
+      }
+
+      renderMapMarkers();
+      setTimeout(() => {
+        if (mapInstance) mapInstance.invalidateSize();
+      }, 120);
+    } catch (e) {
+      el.vacanciesMap.innerHTML = `<div class="map-placeholder">${escapeHtml(t('toastFetchErr'))}</div>`;
+    }
+  }
+
+  function renderMapMarkers() {
+    if (!mapInstance || !mapLayerGroup || !window.L) return;
+    const L = window.L;
+    mapLayerGroup.clearLayers();
+
+    const filtered = getFilteredVacancies();
+    const bounds = [];
+    const coordUsage = {};
+    let mappedCount = 0;
+
+    filtered.forEach(v => {
+      const coords = getVacancyCoords(v);
+      if (!coords) return;
+      mappedCount += 1;
+
+      const key = `${coords[0].toFixed(4)},${coords[1].toFixed(4)}`;
+      const dupIndex = coordUsage[key] || 0;
+      coordUsage[key] = dupIndex + 1;
+
+      let lat = coords[0];
+      let lng = coords[1];
+      if (dupIndex > 0) {
+        const angle = dupIndex * 2.39996;
+        const radius = 0.0024 * Math.sqrt(dupIndex);
+        lat += Math.cos(angle) * radius;
+        lng += Math.sin(angle) * radius * 1.45;
+      }
+
+      const c = v.contact || {};
+      const hasEmail = Boolean(c.primaryEmail);
+      const marker = L.circleMarker([lat, lng], {
+        radius: hasEmail ? 10 : 8.5,
+        fillColor: hasEmail ? '#0F766E' : '#1D4ED8',
+        color: '#FFFFFF',
+        weight: 2.5,
+        opacity: 1,
+        fillOpacity: 0.95
+      });
+
+      const salaryText = formatSalaryRange(v);
+      const popupEl = document.createElement('div');
+      popupEl.className = 'map-popup';
+      popupEl.innerHTML = `
+        <div class="map-popup-title">${escapeHtml(v.title)}</div>
+        <div class="map-popup-company">${escapeHtml(v.company)}${v.city ? ` · ${escapeHtml([v.plz, v.city].filter(Boolean).join(' '))}` : ''}</div>
+        ${hasEmail ? `<div class="map-popup-email">${escapeHtml(c.primaryEmail)}</div>` : ''}
+        ${salaryText ? `<div style="font-size:12px; font-weight:700; color:#3730A3; margin-bottom:4px;">💶 ${escapeHtml(salaryText)}</div>` : ''}
+        <div class="map-popup-actions">
+          ${hasEmail ? `<button type="button" class="map-popup-btn primary js-map-bew">${escapeHtml(t('btnWriteBewerbung'))}</button>` : ''}
+          <button type="button" class="map-popup-btn js-map-det">${escapeHtml(t('btnDetails'))}</button>
+          <a class="map-popup-btn" href="${escapeHtml(v.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t('btnOriginal'))}</a>
+        </div>
+      `;
+
+      const bewBtn = popupEl.querySelector('.js-map-bew');
+      if (bewBtn) {
+        bewBtn.addEventListener('click', () => {
+          el.mapModal.classList.remove('open');
+          openEmailModal(v);
+        });
+      }
+      const detBtn = popupEl.querySelector('.js-map-det');
+      if (detBtn) {
+        detBtn.addEventListener('click', () => {
+          el.mapModal.classList.remove('open');
+          openDetailModal(v);
+        });
+      }
+
+      marker.bindPopup(popupEl, { maxWidth: 310 });
+      marker.addTo(mapLayerGroup);
+      bounds.push([lat, lng]);
+    });
+
+    el.mapModalSub.textContent = t('mapCountNote', { shown: mappedCount, total: filtered.length });
+
+    if (bounds.length === 1) {
+      mapInstance.setView(bounds[0], 13);
+    } else if (bounds.length > 1) {
+      mapInstance.fitBounds(bounds, { padding: [36, 36], maxZoom: 13 });
+    } else {
+      mapInstance.setView([51.1657, 10.4515], 6);
+    }
+  }
+
   function exportCsv() {
     const list = getFilteredVacancies();
     if (list.length === 0) {
-      showToast('Нет вакансий для экспорта');
+      showToast(t('toastCsvEmpty'));
       return;
     }
-    const headers = ['Профессия', 'Фирма', 'Город', 'Кому отправлять', 'E-mail', 'Телефон', 'Зарплата', 'Старт', 'Дата загрузки', 'Краткое описание', 'Источник', 'Ссылка', 'Статус'];
+    const headers = (I && I.dict().csvHeaders) || ['Профессия', 'Фирма', 'О фирме', 'Город', 'Кому отправлять', 'E-mail', 'Телефон', 'Зарплата', 'Старт', 'Дата загрузки', 'Краткое описание', 'Источник', 'Ссылка', 'Статус'];
     const rows = list.map(v => {
       const c = v.contact || {};
+      const ci = c.companyInfo || {};
+      const aboutFirm = [window.AusbildungExtractor.getLocalizedCompanyType(ci.typeKey), ci.about || ''].filter(Boolean).join(' — ');
       return [
         v.title,
         v.company,
+        aboutFirm,
         [v.plz, v.city].filter(Boolean).join(' '),
         c.recipient || '',
         c.primaryEmail || '',
@@ -1102,10 +1413,10 @@
         formatSalaryRange(v) || '',
         v.startDate ? window.AusbildungExtractor.formatDateDE(v.startDate) : '',
         v.publishedDate ? window.AusbildungExtractor.formatDateDE(v.publishedDate) : '',
-        c.shortSummary || '',
+        window.AusbildungExtractor.formatLocalizedSummary(v),
         v.source ? v.source.name : '',
         v.url || '',
-        state.appliedMap[v.id] ? `Отправлено (${state.appliedMap[v.id]})` : (state.savedMap[v.id] ? 'Сохранено' : '')
+        state.appliedMap[v.id] ? `${t('badgeApplied')} (${state.appliedMap[v.id]})` : (state.savedMap[v.id] ? '★' : '')
       ].map(cell => `"${String(cell || '').replace(/"/g, '""')}"`).join(';');
     });
 
@@ -1119,7 +1430,7 @@
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    showToast(`Скачан CSV (${list.length} контактов)`);
+    showToast(t('toastCsvDone', { n: list.length }));
   }
 
   function applyTheme(theme) {
@@ -1130,7 +1441,7 @@
       document.documentElement.removeAttribute('data-theme');
     }
     if (el.themeToggleBtn) {
-      el.themeToggleBtn.textContent = isDark ? '☀️ Светлая' : '🌙 Тёмная';
+      el.themeToggleBtn.textContent = isDark ? t('themeLight') : t('themeDark');
     }
     if (el.themeColorMeta) {
       el.themeColorMeta.setAttribute('content', isDark ? '#0B0E14' : '#1D4ED8');
@@ -1145,12 +1456,22 @@
   }
 
   function bindEvents() {
+    el.langSwitch.querySelectorAll('.lang-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (!I) return;
+        I.setLang(btn.dataset.lang);
+        applyStaticTranslations();
+        renderAll();
+      });
+    });
+
     if (el.themeToggleBtn) {
       el.themeToggleBtn.addEventListener('click', () => {
         const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
         applyTheme(isDark ? 'light' : 'dark');
       });
     }
+
     el.searchForm.addEventListener('submit', e => {
       e.preventDefault();
       state.showingSavedOnly = false;
@@ -1164,6 +1485,8 @@
       renderPortalsHub();
     });
     el.woInput.addEventListener('input', renderPortalsHub);
+
+    el.openMapBtn.addEventListener('click', openMapModal);
 
     el.onlyEmailToggle.addEventListener('change', () => {
       state.onlyEmail = el.onlyEmailToggle.checked;
@@ -1205,10 +1528,10 @@
     el.retryLiveBtn.addEventListener('click', async () => {
       await detectBackendMode();
       if (state.mode === 'live') {
-        showToast('Живой сервер подключён!');
+        showToast(t('toastServerOk'));
         runSearch();
       } else {
-        showToast('Локальный сервер не найден — запустите start.bat');
+        showToast(t('toastServerFail'));
       }
     });
 
@@ -1232,10 +1555,14 @@
     el.closeEmailModal.addEventListener('click', () => el.emailModal.classList.remove('open'));
     el.emailModal.addEventListener('click', e => { if (e.target === el.emailModal) el.emailModal.classList.remove('open'); });
 
+    el.closeMapModal.addEventListener('click', () => el.mapModal.classList.remove('open'));
+    el.mapModal.addEventListener('click', e => { if (e.target === el.mapModal) el.mapModal.classList.remove('open'); });
+
     document.addEventListener('keydown', e => {
       if (e.key === 'Escape') {
         el.detailModal.classList.remove('open');
         el.emailModal.classList.remove('open');
+        el.mapModal.classList.remove('open');
       }
     });
 
@@ -1244,7 +1571,7 @@
 
     el.copyEmailFullBtn.addEventListener('click', () => {
       const full = `Betreff: ${el.emailSubjectInput.value}\n\n${el.emailBodyTextarea.value}`;
-      copyToClipboard(full, 'Тема и текст письма скопированы!');
+      copyToClipboard(full, t('toastTextCopied'));
     });
 
     el.markAppliedFromModalBtn.addEventListener('click', () => {
@@ -1261,7 +1588,6 @@
     initTheme();
     initControls();
     bindEvents();
-    renderPortalsHub();
     await detectBackendMode();
     runSearch();
   }

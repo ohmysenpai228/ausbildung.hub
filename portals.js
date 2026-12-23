@@ -208,6 +208,8 @@ window.FALLBACK_VACANCIES = [
     plz: '15517',
     region: 'Brandenburg',
     street: 'Am Markt 4',
+    lat: 52.3662,
+    lng: 14.0645,
     startDate: '2027-09-01',
     publishedDate: '2026-12-23',
     salary1: 1368.26,
@@ -223,9 +225,16 @@ window.FALLBACK_VACANCIES = [
       phone: '03361 / 557-183',
       deadline: '07.02.2027',
       germanLevel: 'Deutsch B2',
-      schoolDegree: 'Средняя школа (Mittlere Reife)',
+      degreeCode: 'MITTLERE_REIFE_MITTLERER_BILDUNGSABSCHLUSS',
+      benefitTokens: [{ key: 'vacation', n: 31 }, { key: 'flex' }, { key: 'jobrad' }, { key: 'uebernahme' }],
+      companyInfo: {
+        typeKey: 'public',
+        size: '350',
+        about: 'Коммунальная администрация города Фюрстенвальде с собственным IT-управлением (Amt Z3).',
+        website: 'https://www.fuerstenwalde-spree.de',
+        kununuUrl: 'https://www.kununu.com/de/search?q=Stadt+F%C3%BCrstenwalde'
+      },
       shortSummary: '3-летняя дуальная учёба в IT-отделе мэрии: серверы, сети, IT-инфраструктура. Тарифная зарплата TVAöD (1 368 € – 1 464 €), 31 день отпуска, JobRad и высокие шансы на постоянный контракт.',
-      benefits: ['31 день отпуска', 'Гибкий график', 'JobRad', 'Высокий шанс Übernahme'],
       fullDescription: 'Ausbildung zum/zur Fachinformatiker/in (m/w/d) in der Fachrichtung Systemintegration bei der Stadtverwaltung Fürstenwalde/Spree. Bitte senden Sie Ihre Bewerbungsunterlagen idealerweise in einer PDF-Datei per E-Mail an bewerbungen@fuerstenwalde-spree.de. Ansprechpartner im Amt Z2 - Personalwesen: Herr Fischer (Tel. 03361/557-183).'
     }
   },
@@ -239,6 +248,8 @@ window.FALLBACK_VACANCIES = [
     plz: '10409',
     region: 'Berlin',
     street: 'Gürtelstraße 33',
+    lat: 52.5488,
+    lng: 13.4412,
     startDate: '2027-04-01',
     publishedDate: '2026-12-21',
     salary1: 1340,
@@ -254,9 +265,16 @@ window.FALLBACK_VACANCIES = [
       phone: '030 / 428447-0',
       deadline: null,
       germanLevel: 'Deutsch B2',
-      schoolDegree: 'Средняя школа (Mittlere Reife)',
+      degreeCode: 'MITTLERE_REIFE_MITTLERER_BILDUNGSABSCHLUSS',
+      benefitTokens: [{ key: 'ticket' }, { key: 'uebernahme' }, { key: 'tarif' }],
+      companyInfo: {
+        typeKey: 'medical',
+        size: '420',
+        about: 'Некоммерческий фонд ухода в районе Пренцлауэр-Берг (Берлин) с современной базой практики.',
+        website: 'https://www.seniorenstiftung.org',
+        kununuUrl: 'https://www.kununu.com/de/search?q=Seniorenstiftung+Prenzlauer+Berg'
+      },
       shortSummary: 'Генералистический Аусбильдунг в уходе в Берлине с личным наставником (Praxisanleitung). Стабильный тариф, доплата за проездной BVG и гарантия трудоустройства после экзамена.',
-      benefits: ['BVG-Ticket', 'Наставник', 'Премия за экзамен'],
       fullDescription: 'Ausbildung zur Pflegefachkraft bei der Seniorenstiftung Prenzlauer Berg in Berlin. Senden Sie Ihre Bewerbung per E-Mail an bewerbung@seniorenstiftung.org (Ansprechpartnerin: Frau Anet Raatz, anet.raatz@seniorenstiftung.org).'
     }
   },
@@ -270,6 +288,8 @@ window.FALLBACK_VACANCIES = [
     plz: '20457',
     region: 'Hamburg',
     street: 'Am Sandtorkai 54',
+    lat: 53.5435,
+    lng: 9.9921,
     startDate: '2027-08-01',
     publishedDate: '2026-12-22',
     salary1: 1120,
@@ -285,9 +305,16 @@ window.FALLBACK_VACANCIES = [
       phone: '040 / 38042-110',
       deadline: '31.03.2027',
       germanLevel: 'Deutsch B2',
-      schoolDegree: 'Средняя школа / Abitur',
+      degreeCode: 'MITTLERE_REIFE_MITTLERER_BILDUNGSABSCHLUSS',
+      benefitTokens: [{ key: 'ticket' }, { key: 'vacation', n: 30 }],
+      companyInfo: {
+        typeKey: 'gmbh',
+        size: '180',
+        about: 'Логистическая и сервисная компания в портовом районе HafenCity Гамбурга.',
+        website: 'https://hanseatische-logistik.de',
+        kununuUrl: 'https://www.kununu.com/de/search?q=Hanseatische+Logistik'
+      },
       shortSummary: 'Офисное управление, работа с клиентами, счетами и документооборотом в портовом районе Гамбурга. Оплата проездного Deutschlandticket и 30 дней отпуска.',
-      benefits: ['Deutschlandticket', '30 дней отпуска', 'Ноутбук'],
       fullDescription: 'Wir suchen motivierte Auszubildende für Büromanagement. Bitte senden Sie Lebenslauf und Zeugnisse per E-Mail an Frau Katharina Becker unter ausbildung@hanseatische-logistik.de.'
     }
   },
@@ -301,6 +328,8 @@ window.FALLBACK_VACANCIES = [
     plz: '80992',
     region: 'Bayern',
     street: 'Dachauer Str. 210',
+    lat: 48.1765,
+    lng: 11.5256,
     startDate: '2027-09-01',
     publishedDate: '2026-12-20',
     salary1: 1080,
@@ -316,9 +345,16 @@ window.FALLBACK_VACANCIES = [
       phone: '089 / 14902-45',
       deadline: null,
       germanLevel: 'Deutsch B1/B2',
-      schoolDegree: 'Базовая / Средняя школа',
+      degreeCode: 'HAUPTSCHULABSCHLUSS',
+      benefitTokens: [{ key: 'tarif' }, { key: 'uebernahme' }],
+      companyInfo: {
+        typeKey: 'auto',
+        size: '95',
+        about: 'Сертифицированный автоцентр и мастерская по обслуживанию легковых и электроавтомобилей в Мюнхене.',
+        website: 'https://autohaus-suedwest.de',
+        kununuUrl: 'https://www.kununu.com/de/search?q=Autohaus+Suedwest'
+      },
       shortSummary: 'Диагностика, электромобили и техобслуживание легковых авто. 3,5 года обучения, современная мастерская, рабочая одежда и скидки на обслуживание авто.',
-      benefits: ['Спецодежда', 'Курсы по электромобилям', 'Премии'],
       fullDescription: 'Interesse an moderner Fahrzeugtechnik? Bewerbungen bitte direkt an Herrn Markus Lindner per E-Mail an karriere@autohaus-suedwest.de.'
     }
   },
@@ -332,6 +368,8 @@ window.FALLBACK_VACANCIES = [
     plz: '50667',
     region: 'Nordrhein-Westfalen',
     street: 'Rheinuferpromenade 12',
+    lat: 50.9395,
+    lng: 6.9632,
     startDate: '2027-08-01',
     publishedDate: '2026-12-19',
     salary1: 1150,
@@ -347,9 +385,16 @@ window.FALLBACK_VACANCIES = [
       phone: '0221 / 92014-88',
       deadline: null,
       germanLevel: 'Deutsch B1/B2',
-      schoolDegree: 'Базовая / Средняя школа',
+      degreeCode: 'HAUPTSCHULABSCHLUSS',
+      benefitTokens: [{ key: 'housing' }, { key: 'ticket' }],
+      companyInfo: {
+        typeKey: 'hotel',
+        size: '140',
+        about: '4-звёздочный отель на набережной Рейна в центре Кёльна с собственной программой для Azubis.',
+        website: 'https://rheinblick-hotel.de',
+        kununuUrl: 'https://www.kununu.com/de/search?q=Rheinblick+Grand+Hotel'
+      },
       shortSummary: 'Практика на ресепшене, в ресторане и отделе бронирования 4* отеля в центре Кёльна. Бесплатное питание на смене, помощь с жильём на первые 3 месяца и оплачиваемый Jobticket.',
-      benefits: ['Помощь с жильём', 'Питание бесплатно', 'Jobticket'],
       fullDescription: 'Starte deine Karriere in der Hotellerie! Bewerbung an Frau Julia Hoffmann: personal@rheinblick-hotel.de.'
     }
   },
@@ -363,6 +408,8 @@ window.FALLBACK_VACANCIES = [
     plz: '60329',
     region: 'Hessen',
     street: 'Taunusstraße 41',
+    lat: 50.1098,
+    lng: 8.6675,
     startDate: '2027-08-01',
     publishedDate: '2026-12-22',
     salary1: 1250,
@@ -378,9 +425,16 @@ window.FALLBACK_VACANCIES = [
       phone: '069 / 71043-20',
       deadline: '15.04.2027',
       germanLevel: 'Deutsch B2 + English',
-      schoolDegree: 'Средняя школа / Abitur',
+      degreeCode: 'MITTLERE_REIFE_MITTLERER_BILDUNGSABSCHLUSS',
+      benefitTokens: [{ key: 'homeoffice' }, { key: 'vacation', n: 30 }],
+      companyInfo: {
+        typeKey: 'gmbh',
+        size: '65',
+        about: 'Продуктовая IT-компания во Франкфурте, разрабатывающая облачные веб-решения.',
+        website: 'https://cloudwerk-solutions.de',
+        kununuUrl: 'https://www.kununu.com/de/search?q=CloudWerk+Software'
+      },
       shortSummary: 'Разработка веб-приложений (JavaScript, Python, SQL) в небольшой продуктовой IT-команде. Гибридный формат (Homeoffice 2 дня), MacBook для учёбы и менторство от Senior-разработчиков.',
-      benefits: ['Homeoffice', 'MacBook', 'Менторство', '30 дней отпуска'],
       fullDescription: 'Du programmierst gern? Bewirb dich bei Herrn Daniel Weber unter jobs@cloudwerk-solutions.de.'
     }
   }
