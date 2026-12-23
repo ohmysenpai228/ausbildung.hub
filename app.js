@@ -2,6 +2,9 @@
   const STORAGE_SAVED = 'ausbildunghub_saved_v1';
   const STORAGE_APPLIED = 'ausbildunghub_applied_v1';
   const STORAGE_THEME = 'ausbildunghub_theme_v1';
+  const API_BASE = String(window.API_BASE || '').replace(/\/+$/, '');
+  const apiUrl = path => `${API_BASE}${path}`;
+  let arbeitnowBrowserCache = null;
 
   const state = {
     mode: 'checking',
@@ -229,9 +232,16 @@
       headerText: q => q.trim() ? 'Города и индексы Германии' : 'Крупные города Германии (или введите индекс PLZ)',
       getItems: q => S.filterCitiesLocal(q),
       fetchRemoteItems: async q => {
-        if (state.mode !== 'live') return [];
         if (/[а-яё]/i.test(q)) return [];
-        const res = await fetch(`/api/suggest-city?q=${encodeURIComponent(q)}`);
+        let res;
+        if (state.mode === 'live') {
+          res = await fetch(apiUrl(`/api/suggest-city?q=${encodeURIComponent(q)}`));
+        } else {
+          const target = /^\d{2,5}$/.test(q)
+            ? `https://openplzapi.org/de/Localities?postalCode=${encodeURIComponent('^' + q)}&page=1&pageSize=10`
+            : `https://openplzapi.org/de/Localities?name=${encodeURIComponent('^' + q)}&page=1&pageSize=10`;
+          res = await fetch(target, { headers: { 'Accept': 'application/json' } });
+        }
         if (!res.ok) return [];
         const list = await res.json();
         if (!Array.isArray(list)) return [];
@@ -302,12 +312,12 @@
   }
 
   async function detectBackendMode() {
-    if (window.location.protocol === 'file:') {
+    if (window.location.protocol === 'file:' && !API_BASE) {
       setMode('demo');
       return;
     }
     try {
-      const res = await fetch('/api/health', { cache: 'no-store' });
+      const res = await fetch(apiUrl('/api/health'), { cache: 'no-store' });
       if (res.ok) {
         const data = await res.json();
         if (data && data.ok) {
@@ -316,7 +326,7 @@
         }
       }
     } catch (e) {}
-    setMode('demo');
+    setMode(window.location.protocol === 'file:' ? 'demo' : 'static_web');
   }
 
   function setMode(mode) {
@@ -324,6 +334,10 @@
     if (mode === 'live') {
       el.modePill.className = 'status-pill live';
       el.modeText.textContent = 'Live API подключён';
+      el.demoBanner.style.display = 'none';
+    } else if (mode === 'static_web') {
+      el.modePill.className = 'status-pill live';
+      el.modeText.textContent = 'Онлайн';
       el.demoBanner.style.display = 'none';
     } else {
       el.modePill.className = 'status-pill demo';
@@ -438,17 +452,47 @@
     if (state.mode !== 'live') {
       const q = state.was.toLowerCase();
       const cityQ = state.wo.toLowerCase();
-      let items = window.FALLBACK_VACANCIES.map(v => JSON.parse(JSON.stringify(v)));
+      let liveStaticItems = [];
+
+      if (state.mode === 'static_web') {
+        try {
+          if (!arbeitnowBrowserCache) {
+            const anResp = await fetch('https://www.arbeitnow.com/api/job-board-api');
+            if (anResp.ok) {
+              const anJson = await anResp.json();
+              arbeitnowBrowserCache = anJson.data || [];
+            }
+          }
+          if (Array.isArray(arbeitnowBrowserCache)) {
+            liveStaticItems = arbeitnowBrowserCache
+              .filter(j => {
+                const blob = `${j.title || ''} ${(j.tags || []).join(' ')} ${j.description || ''}`.toLowerCase();
+                if (!/(ausbildung|azubi|auszubildend|duales studium)/i.test(blob)) return false;
+                if (q && !blob.includes(q)) return false;
+                if (cityQ && !String(j.location || '').toLowerCase().includes(cityQ)) return false;
+                return true;
+              })
+              .slice(0, 20)
+              .map(normalizeArbeitnowJob);
+          }
+        } catch (e) {}
+      }
+
+      if (token !== state.searchToken) return;
+
+      let fallbackItems = window.FALLBACK_VACANCIES.map(v => JSON.parse(JSON.stringify(v)));
       if (q) {
-        const filtered = items.filter(v =>
+        const filtered = fallbackItems.filter(v =>
           `${v.title} ${v.profession} ${v.company} ${v.contact.shortSummary}`.toLowerCase().includes(q)
         );
-        if (filtered.length > 0) items = filtered;
+        if (filtered.length > 0) fallbackItems = filtered;
       }
       if (cityQ) {
-        const filteredCity = items.filter(v => `${v.city} ${v.region} ${v.plz}`.toLowerCase().includes(cityQ));
-        if (filteredCity.length > 0) items = filteredCity;
+        const filteredCity = fallbackItems.filter(v => `${v.city} ${v.region} ${v.plz}`.toLowerCase().includes(cityQ));
+        if (filteredCity.length > 0) fallbackItems = filteredCity;
       }
+
+      const items = liveStaticItems.length > 0 ? liveStaticItems.concat(fallbackItems) : fallbackItems;
       state.vacancies = items;
       state.totalUpstream = items.length;
       state.isLoading = false;
@@ -468,8 +512,8 @@
       }
 
       const [baRes, anRes] = await Promise.all([
-        fetch(`/api/search?${baParams.toString()}`),
-        state.page === 1 ? fetch('/api/arbeitnow').catch(() => null) : Promise.resolve(null)
+        fetch(apiUrl(`/api/search?${baParams.toString()}`)),
+        state.page === 1 ? fetch(apiUrl('/api/arbeitnow')).catch(() => null) : Promise.resolve(null)
       ]);
 
       if (token !== state.searchToken) return;
@@ -533,7 +577,7 @@
       const refsParam = encodeURIComponent(chunk.map(v => v.refnr).join(','));
 
       try {
-        const res = await fetch(`/api/details-batch?refs=${refsParam}`);
+        const res = await fetch(apiUrl(`/api/details-batch?refs=${refsParam}`));
         if (token !== state.searchToken) return;
         if (res.ok) {
           const data = await res.json();
@@ -589,7 +633,7 @@
     vacancy.extractingExternal = true;
     renderCards();
     try {
-      const res = await fetch(`/api/extract?url=${encodeURIComponent(vacancy.externeUrl)}`);
+      const res = await fetch(apiUrl(`/api/extract?url=${encodeURIComponent(vacancy.externeUrl)}`));
       if (res.ok) {
         const data = await res.json();
         if (data && data.ok && data.emails && data.emails.length > 0) {
@@ -922,7 +966,7 @@
     if (v.origin === 'ba' && !v.detailsLoaded && state.mode === 'live') {
       el.detailModalBody.innerHTML = '<div style="padding:18px; color: var(--ink-muted);">⏳ Загружаем полное описание и контакты…</div>';
       try {
-        const res = await fetch(`/api/details?refnr=${encodeURIComponent(v.refnr)}`);
+        const res = await fetch(apiUrl(`/api/details?refnr=${encodeURIComponent(v.refnr)}`));
         if (res.ok) {
           const det = await res.json();
           v.contact = window.AusbildungExtractor.extractFromDetails(det, v);
