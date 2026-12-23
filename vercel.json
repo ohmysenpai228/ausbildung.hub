@@ -1,5 +1,3 @@
 {
-  "rewrites": [
-    { "source": "/api/((?!index).*)", "destination": "/api/index?__route=$1" }
-  ]
+  "version": 2
 }
