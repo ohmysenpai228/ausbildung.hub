@@ -1,5 +1,5 @@
 {
   "rewrites": [
-    { "source": "/api/:route", "destination": "/api/index.js?__route=:route" }
+    { "source": "/api/((?!index).*)", "destination": "/api/index?__route=$1" }
   ]
 }
