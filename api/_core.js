@@ -20,6 +20,23 @@ function isBlockedHost(hostname) {
   return /^(localhost|127\.|10\.|192\.168\.|169\.254\.|0\.0\.0\.0|\[::1\])/i.test(hostname);
 }
 
+function normalizeBaWo(rawWo) {
+  if (!rawWo) return '';
+  const s = String(rawWo).trim();
+  const plzMatch = s.match(/\b(\d{5})\b/);
+  if (plzMatch) return plzMatch[1];
+  return s.replace(/\s*\/\s*/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function normCityToken(str) {
+  return String(str || '')
+    .toLowerCase()
+    .replace(/ä/g, 'a')
+    .replace(/ö/g, 'o')
+    .replace(/ü/g, 'u')
+    .replace(/ß/g, 'ss');
+}
+
 async function handleRoute(route, req, res) {
   setCors(res);
   if (req.method === 'OPTIONS') {
@@ -41,7 +58,7 @@ async function handleRoute(route, req, res) {
       q.set('page', params.get('page') || '1');
       q.set('size', params.get('size') || '20');
       const was = (params.get('was') || '').trim();
-      const wo = (params.get('wo') || '').trim();
+      const wo = normalizeBaWo(params.get('wo') || '');
       const umkreis = (params.get('umkreis') || '').trim();
       const veroeff = (params.get('veroeffentlichtseit') || '').trim();
       if (was) q.set('was', was);
@@ -115,14 +132,24 @@ async function handleRoute(route, req, res) {
         res.status(200).json([]);
         return;
       }
-      const target = /^\d{2,5}$/.test(q)
-        ? `https://openplzapi.org/de/Localities?postalCode=${encodeURIComponent('^' + q)}&page=1&pageSize=10`
-        : `https://openplzapi.org/de/Localities?name=${encodeURIComponent('^' + q)}&page=1&pageSize=10`;
+      const isPlz = /^\d{2,5}$/.test(q);
+      const firstToken = q.split(/[\s/\-(),]+/).filter(Boolean)[0] || q;
+      const target = isPlz
+        ? `https://openplzapi.org/de/Localities?postalCode=${encodeURIComponent('^' + q)}&page=1&pageSize=15`
+        : `https://openplzapi.org/de/Localities?name=${encodeURIComponent('^' + firstToken)}&page=1&pageSize=40`;
       const upstream = await fetch(target, { headers: { 'Accept': 'application/json' } });
-      const text = await upstream.text();
-      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      if (!upstream.ok) {
+        res.status(200).json([]);
+        return;
+      }
+      const list = await upstream.json();
+      const tokens = normCityToken(q).split(/[\s/\-(),]+/).filter(Boolean);
+      const filtered = (Array.isArray(list) ? list : []).filter(item => {
+        const blob = normCityToken(`${item.name || ''} ${(item.municipality && item.municipality.name) || ''} ${(item.district && item.district.name) || ''} ${(item.federalState && item.federalState.name) || ''} ${item.postalCode || ''}`);
+        return tokens.every(tk => blob.includes(tk));
+      }).slice(0, 15);
       res.setHeader('Cache-Control', 's-maxage=3600');
-      res.status(200).send(upstream.ok ? text : '[]');
+      res.status(200).json(filtered);
       return;
     }
 
@@ -185,7 +212,8 @@ async function handleRoute(route, req, res) {
     }
 
     if (route === 'stats') {
-      const wo = (params.get('wo') || '').trim();
+      const woRaw = (params.get('wo') || '').trim();
+      const wo = normalizeBaWo(woRaw);
       const umkreis = /^\d+$/.test(params.get('umkreis') || '') && Number(params.get('umkreis')) > 0 ? params.get('umkreis') : '25';
       const fetchBa = async u => {
         try {
@@ -235,7 +263,7 @@ async function handleRoute(route, req, res) {
       if (wo) {
         const cF = parseFacets(cityAll);
         cityObj = {
-          name: wo,
+          name: woRaw || wo,
           total: cF.total,
           last1d: (city1d && city1d.maxErgebnisse) || 0,
           top: cF.top,
