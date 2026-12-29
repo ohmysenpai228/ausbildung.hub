@@ -62,7 +62,7 @@
   }
 
   async function loadAndRender(container, opts) {
-    const { wo, radius, mode, apiUrl, onQuickSearch } = opts;
+    const { wo, woLabel, radius, mode, apiUrl, onQuickSearch } = opts;
     const key = `${mode}|${wo || ''}|${radius || '25'}`;
 
     if (cachedStats && cachedKey === key) {
@@ -93,7 +93,10 @@
         const res = await fetch(apiUrl(`/api/stats?${qs.toString()}`));
         if (res.ok) {
           const json = await res.json();
-          if (json && json.ok && json.germany) data = json;
+          if (json && json.ok && json.germany) {
+            if (json.city && woLabel) json.city.name = woLabel;
+            data = json;
+          }
         }
       } catch (e) {}
     }

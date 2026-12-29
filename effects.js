@@ -26,8 +26,11 @@
     if (ctx) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
-  function prefersReducedMotion() {
-    return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function isFxDisabled() {
+    const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) return true;
+    if (window.AusbildungSettings && !window.AusbildungSettings.get().confettiEnabled) return true;
+    return false;
   }
 
   function spawnLoop() {
@@ -112,7 +115,7 @@
   }
 
   function launchConfetti(target) {
-    if (prefersReducedMotion()) return;
+    if (isFxDisabled()) return;
     ensureCanvas();
     const { x, y } = getPointFromEventOrEl(target);
     const count = 48;
@@ -140,7 +143,7 @@
   }
 
   function launchSparkles(target) {
-    if (prefersReducedMotion()) return;
+    if (isFxDisabled()) return;
     ensureCanvas();
     const { x, y } = getPointFromEventOrEl(target);
     for (let i = 0; i < 20; i++) {
@@ -167,7 +170,7 @@
   }
 
   function launchCopyPop(target) {
-    if (prefersReducedMotion()) return;
+    if (isFxDisabled()) return;
     ensureCanvas();
     const { x, y } = getPointFromEventOrEl(target);
     for (let i = 0; i < 12; i++) {

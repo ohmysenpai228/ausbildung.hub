@@ -1,4 +1,4 @@
-param(
+﻿param(
     [int]$Port = 8787,
     [switch]$OpenBrowser
 )
@@ -67,10 +67,21 @@ function Invoke-BaGetAsync {
     return $HttpClient.SendAsync($req)
 }
 
+function Normalize-BaWo {
+    param([string]$RawWo)
+    if (-not $RawWo) { return "" }
+    $s = $RawWo.Trim()
+    $plzMatch = [regex]::Match($s, '\b(\d{5})\b')
+    if ($plzMatch.Success) {
+        return $plzMatch.Groups[1].Value
+    }
+    return ([regex]::Replace($s, '\s*/\s*', ' ')).Trim()
+}
+
 function Handle-ApiSearch {
     param($Query, $Response)
     $was = $Query["was"]
-    $wo = $Query["wo"]
+    $wo = Normalize-BaWo $Query["wo"]
     $umkreis = $Query["umkreis"]
     $page = if ($Query["page"]) { $Query["page"] } else { "1" }
     $size = if ($Query["size"]) { $Query["size"] } else { "24" }
@@ -267,7 +278,8 @@ function Parse-BaLatestJobsFromRaw {
 
 function Handle-ApiStats {
     param($Query, $Response)
-    $wo = if ($Query["wo"]) { $Query["wo"].Trim() } else { "" }
+    $woRaw = if ($Query["wo"]) { $Query["wo"].Trim() } else { "" }
+    $wo = Normalize-BaWo $woRaw
     $umkreis = if ($Query["umkreis"] -and $Query["umkreis"] -match '^\d+$' -and [int]$Query["umkreis"] -gt 0) { $Query["umkreis"] } else { "25" }
 
     $tasks = @{
@@ -308,7 +320,7 @@ function Handle-ApiStats {
         $cityFacets = Parse-BaFacetsFromRaw $cityAllRaw
         $c1dMax = 0; $mc1 = [regex]::Match($city1dRaw, '"maxErgebnisse"\s*:\s*(\d+)'); if ($mc1.Success) { $c1dMax = [int]$mc1.Groups[1].Value }
         $cityObj = @{
-            name = $wo
+            name = $(if ($woRaw) { $woRaw } else { $wo })
             total = $cityFacets.total
             last1d = $c1dMax
             top = $cityFacets.top
@@ -388,16 +400,34 @@ function Handle-ApiSuggestCity {
         return
     }
     try {
-        if ($clean -match '^\d{2,5}$') {
-            $url = "https://openplzapi.org/de/Localities?postalCode=$([Uri]::EscapeDataString("^$clean"))&page=1&pageSize=10"
+        $isPlz = $clean -match '^\d{2,5}$'
+        $firstToken = ($clean -split '[\s/\-(),]+')[0]
+        if ($isPlz) {
+            $url = "https://openplzapi.org/de/Localities?postalCode=$([Uri]::EscapeDataString("^$clean"))&page=1&pageSize=15"
         } else {
-            $url = "https://openplzapi.org/de/Localities?name=$([Uri]::EscapeDataString("^$clean"))&page=1&pageSize=10"
+            $url = "https://openplzapi.org/de/Localities?name=$([Uri]::EscapeDataString("^$firstToken"))&page=1&pageSize=40"
         }
         $req = New-Object System.Net.Http.HttpRequestMessage([System.Net.Http.HttpMethod]::Get, $url)
         $req.Headers.TryAddWithoutValidation("Accept", "application/json") | Out-Null
         $resp = $HttpClient.SendAsync($req).GetAwaiter().GetResult()
         if ($resp.IsSuccessStatusCode) {
-            $bytes = $resp.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult()
+            $rawStr = $resp.Content.ReadAsStringAsync().GetAwaiter().GetResult()
+            $arr = $rawStr | ConvertFrom-Json
+            $tokens = @($clean.ToLowerInvariant() -split '[\s/\-(),]+' | Where-Object { $_.Length -gt 0 })
+            $filtered = @()
+            foreach ($item in $arr) {
+                $blob = ("$($item.name) $($item.municipality.name) $($item.district.name) $($item.federalState.name) $($item.postalCode)").ToLowerInvariant()
+                $blob = $blob.Replace('ä','a').Replace('ö','o').Replace('ü','u').Replace('ß','ss')
+                $allMatch = $true
+                foreach ($tk in $tokens) {
+                    $ntk = $tk.Replace('ä','a').Replace('ö','o').Replace('ü','u').Replace('ß','ss')
+                    if (-not $blob.Contains($ntk)) { $allMatch = $false; break }
+                }
+                if ($allMatch) { $filtered += $item }
+            }
+            $outArr = @($filtered | Select-Object -First 15)
+            $outJson = if ($outArr.Count -eq 0) { '[]' } elseif ($outArr.Count -eq 1) { '[' + ($outArr[0] | ConvertTo-Json -Depth 5 -Compress) + ']' } else { ($outArr | ConvertTo-Json -Depth 5 -Compress) }
+            $bytes = [System.Text.Encoding]::UTF8.GetBytes($outJson)
             if ($CitySuggestCache.Count -gt 400) { $CitySuggestCache.Clear() }
             $CitySuggestCache[$cacheKey] = $bytes
             Send-Bytes -Response $Response -Bytes $bytes -ContentType "application/json; charset=utf-8" -StatusCode 200

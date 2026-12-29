@@ -16,6 +16,7 @@
     selectedProfessions: [],
     was: '',
     wo: '',
+    woPlz: '',
     radius: '0',
     page: 1,
     pageSize: 20,
@@ -62,13 +63,16 @@
     tabStatsBtn: document.getElementById('tabStatsBtn'),
     tabAnschreibenBtn: document.getElementById('tabAnschreibenBtn'),
     tabTestsBtn: document.getElementById('tabTestsBtn'),
+    tabSettingsBtn: document.getElementById('tabSettingsBtn'),
     viewSearch: document.getElementById('viewSearch'),
     viewStats: document.getElementById('viewStats'),
     viewAnschreiben: document.getElementById('viewAnschreiben'),
     viewTests: document.getElementById('viewTests'),
+    viewSettings: document.getElementById('viewSettings'),
     statsContainer: document.getElementById('statsContainer'),
     anschreibenContainer: document.getElementById('anschreibenContainer'),
     testsContainer: document.getElementById('testsContainer'),
+    settingsContainer: document.getElementById('settingsContainer'),
     heroTitle: document.getElementById('heroTitle'),
     heroLead: document.getElementById('heroLead'),
     heroMascotStage: document.getElementById('heroMascotStage'),
@@ -165,6 +169,7 @@
   }
 
   function restoreLastSearch() {
+    if (window.AusbildungSettings && !window.AusbildungSettings.get().rememberSearch) return false;
     try {
       const raw = localStorage.getItem(STORAGE_LAST_SEARCH);
       if (!raw) return false;
@@ -172,6 +177,7 @@
       if (!saved || typeof saved !== 'object') return false;
       const profs = Array.isArray(saved.professions) ? saved.professions.filter(Boolean).slice(0, 5) : [];
       const wo = typeof saved.wo === 'string' ? saved.wo.trim() : '';
+      const woPlz = typeof saved.woPlz === 'string' ? saved.woPlz.trim() : '';
       const radius = typeof saved.radius === 'string' ? saved.radius : (wo ? '25' : '0');
       const wasText = typeof saved.wasText === 'string' ? saved.wasText.trim() : '';
       if (profs.length === 0 && !wo && !wasText) return false;
@@ -179,6 +185,7 @@
       state.selectedProfessions = profs;
       state.was = wasText;
       state.wo = wo;
+      state.woPlz = woPlz;
       state.radius = wo ? (radius === '0' ? '25' : radius) : '0';
 
       el.wasInput.value = wasText;
@@ -191,11 +198,16 @@
   }
 
   function persistLastSearch() {
+    if (window.AusbildungSettings && !window.AusbildungSettings.get().rememberSearch) {
+      try { localStorage.removeItem(STORAGE_LAST_SEARCH); } catch (e) {}
+      return;
+    }
     try {
       const payload = {
         professions: state.selectedProfessions.slice(0, 5),
         wasText: (el.wasInput.value || '').trim(),
         wo: (el.woInput.value || '').trim(),
+        woPlz: state.woPlz || '',
         radius: el.radiusSelect.value
       };
       if (payload.professions.length === 0 && !payload.wasText && !payload.wo) {
@@ -327,6 +339,7 @@
     state.selectedProfessions = [];
     state.was = '';
     state.wo = '';
+    state.woPlz = '';
     state.radius = '0';
     el.wasInput.value = '';
     el.woInput.value = '';
@@ -378,6 +391,15 @@
     if (clearBtn) clearBtn.addEventListener('click', clearAllSearch);
   }
 
+  function getSearchWoParam() {
+    if (state.woPlz && /^\d{5}$/.test(state.woPlz)) return state.woPlz;
+    const raw = (el.woInput.value || '').trim();
+    if (!raw) return '';
+    const plzInRaw = raw.match(/\b(\d{5})\b/);
+    if (plzInRaw) return plzInRaw[1];
+    return raw.replace(/\s*\/\s*/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+
   function switchTab(tabName) {
     state.activeTab = tabName;
     el.mainTabs.querySelectorAll('.main-tab').forEach(btn => {
@@ -389,10 +411,16 @@
     el.viewStats.classList.toggle('active', tabName === 'stats');
     el.viewAnschreiben.classList.toggle('active', tabName === 'anschreiben');
     el.viewTests.classList.toggle('active', tabName === 'tests');
+    el.viewSettings.classList.toggle('active', tabName === 'settings');
+
+    if (tabName !== 'search' && window.AusbildungChibi) {
+      window.AusbildungChibi.hide();
+    }
 
     if (tabName === 'stats' && window.AusbildungStats) {
       window.AusbildungStats.loadAndRender(el.statsContainer, {
-        wo: (el.woInput.value || '').trim(),
+        wo: getSearchWoParam(),
+        woLabel: (el.woInput.value || '').trim(),
         radius: el.radiusSelect.value,
         mode: state.mode,
         apiUrl,
@@ -420,7 +448,29 @@
         state.page = 1;
         runSearch();
       });
+    } else if (tabName === 'settings' && window.AusbildungSettings) {
+      renderSettingsView();
     }
+  }
+
+  function renderSettingsView() {
+    if (!window.AusbildungSettings || !el.settingsContainer) return;
+    window.AusbildungSettings.renderTab(el.settingsContainer, {
+      onToggleTheme: () => {
+        const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+        applyTheme(isDark ? 'light' : 'dark');
+      },
+      onChangeLang: lang => {
+        if (!I) return;
+        I.setLang(lang);
+        applyStaticTranslations();
+        renderAll();
+      },
+      onClearSearch: () => {
+        clearAllSearch();
+        showToast(t('clearSearchBtn'));
+      }
+    });
   }
 
   function applyStaticTranslations() {
@@ -432,6 +482,7 @@
     el.tabStatsBtn.textContent = t('tabStats');
     el.tabAnschreibenBtn.textContent = t('tabAnschreiben');
     el.tabTestsBtn.textContent = t('tabTests');
+    if (el.tabSettingsBtn) el.tabSettingsBtn.textContent = t('tabSettings');
     el.heroTitle.textContent = t('heroTitle');
     el.heroLead.innerHTML = t('heroLead');
     el.wasInput.placeholder = t('wasPlaceholder');
@@ -512,7 +563,8 @@
 
     if (state.activeTab === 'stats' && window.AusbildungStats) {
       window.AusbildungStats.loadAndRender(el.statsContainer, {
-        wo: (el.woInput.value || '').trim(),
+        wo: getSearchWoParam(),
+        woLabel: (el.woInput.value || '').trim(),
         radius: el.radiusSelect.value,
         mode: state.mode,
         apiUrl,
@@ -542,6 +594,9 @@
         state.page = 1;
         runSearch();
       });
+    }
+    if (state.activeTab === 'settings') {
+      renderSettingsView();
     }
   }
 
@@ -611,14 +666,24 @@
         if (state.mode === 'live') {
           res = await fetch(apiUrl(`/api/suggest-city?q=${encodeURIComponent(q)}`));
         } else {
-          const target = /^\d{2,5}$/.test(q)
-            ? `https://openplzapi.org/de/Localities?postalCode=${encodeURIComponent('^' + q)}&page=1&pageSize=10`
-            : `https://openplzapi.org/de/Localities?name=${encodeURIComponent('^' + q)}&page=1&pageSize=10`;
+          const isPlz = /^\d{2,5}$/.test(q);
+          const firstTok = q.split(/[\s/\-(),]+/).filter(Boolean)[0] || q;
+          const target = isPlz
+            ? `https://openplzapi.org/de/Localities?postalCode=${encodeURIComponent('^' + q)}&page=1&pageSize=15`
+            : `https://openplzapi.org/de/Localities?name=${encodeURIComponent('^' + firstTok)}&page=1&pageSize=40`;
           res = await fetch(target, { headers: { 'Accept': 'application/json' } });
         }
         if (!res.ok) return [];
-        const list = await res.json();
+        let list = await res.json();
         if (!Array.isArray(list)) return [];
+        if (state.mode !== 'live') {
+          const norm = s => String(s || '').toLowerCase().replace(/ä/g, 'a').replace(/ö/g, 'o').replace(/ü/g, 'u').replace(/ß/g, 'ss');
+          const tokens = norm(q).split(/[\s/\-(),]+/).filter(Boolean);
+          list = list.filter(entry => {
+            const blob = norm(`${entry.name || ''} ${(entry.municipality && entry.municipality.name) || ''} ${(entry.district && entry.district.name) || ''} ${(entry.federalState && entry.federalState.name) || ''} ${entry.postalCode || ''}`);
+            return tokens.every(tk => blob.includes(tk));
+          }).slice(0, 15);
+        }
         return list.map(entry => ({
           name: entry.name || '',
           ru: entry.district && entry.district.name ? entry.district.name : '',
@@ -645,8 +710,11 @@
         if (item.isAll) {
           el.woInput.value = '';
           el.radiusSelect.value = '0';
+          state.woPlz = '';
         } else {
-          el.woInput.value = item.name;
+          const cleanName = item.name.replace(/\s*\/\s*/g, ' / ');
+          el.woInput.value = item.plz ? `${cleanName} (${item.plz})` : cleanName;
+          state.woPlz = item.plz || '';
           if (el.radiusSelect.value === '0') el.radiusSelect.value = '25';
         }
         state.wo = el.woInput.value;
@@ -665,7 +733,8 @@
   function renderPortalsHub() {
     const profs = getActiveProfessionsList();
     const was = profs.join(' ');
-    const wo = (el.woInput.value || '').trim();
+    const woClean = (el.woInput.value || '').trim().replace(/\s*\(\d{5}\)\s*$/, '').replace(/\s*\/\s*/g, ' ');
+    const wo = state.woPlz ? `${state.woPlz} ${woClean}`.trim() : woClean;
     const inFeedLabel = t('portalInFeed');
     el.portalsGrid.innerHTML = window.AUSBILDUNG_PORTALS.map(p => {
       const href = p.buildUrl(was, wo);
@@ -927,14 +996,15 @@
       const queriesToRun = profQueries.length > 0 ? profQueries : [''];
       const perQuerySize = Math.max(8, Math.ceil(state.pageSize / queriesToRun.length));
 
+      const baWo = getSearchWoParam();
       const baPromises = queriesToRun.map(qStr => {
         const p = new URLSearchParams({
           page: String(state.page),
           size: String(Math.min(100, perQuerySize))
         });
         if (qStr) p.set('was', qStr);
-        if (state.wo) {
-          p.set('wo', state.wo);
+        if (baWo) {
+          p.set('wo', baWo);
           if (state.radius && state.radius !== '0') p.set('umkreis', state.radius);
         }
         return fetch(apiUrl(`/api/search?${p.toString()}`)).then(r => (r.ok ? r.json() : null)).catch(() => null);
@@ -966,12 +1036,12 @@
 
       if (anData && Array.isArray(anData.data)) {
         const queriesLower = profQueries.map(p => p.toLowerCase());
-        const cityLower = state.wo.toLowerCase();
+        const cityBase = state.wo.replace(/\(\d{5}\)/g, '').split(/[\/,]/)[0].trim().toLowerCase();
         const matchedAn = anData.data.filter(j => {
           const blob = `${j.title || ''} ${(j.tags || []).join(' ')} ${j.description || ''}`.toLowerCase();
           if (!/(ausbildung|azubi|auszubildend|duales studium)/i.test(blob)) return false;
           if (queriesLower.length > 0 && !queriesLower.some(q => blob.includes(q))) return false;
-          if (cityLower && !String(j.location || '').toLowerCase().includes(cityLower)) return false;
+          if (cityBase && !String(j.location || '').toLowerCase().includes(cityBase)) return false;
           return true;
         }).slice(0, 6);
         for (const rawAn of matchedAn) {
@@ -1276,6 +1346,12 @@
 
       const extBtn = card.querySelector('.js-extract-ext');
       if (extBtn) extBtn.addEventListener('click', () => extractExternalEmail(v));
+
+      card.addEventListener('mouseenter', () => {
+        if (window.AusbildungChibi && state.activeTab === 'search') {
+          window.AusbildungChibi.reactToCard(card, v, false);
+        }
+      });
     });
   }
 
@@ -1856,6 +1932,12 @@
 
   function scheduleNextMascotStep() {
     clearTimeout(mascotTimer);
+    if (window.AusbildungSettings && !window.AusbildungSettings.get().heroMascotAnimated) {
+      if (el.heroMascotStage) el.heroMascotStage.classList.add('anim-paused');
+      setMascotState('type');
+      return;
+    }
+    if (el.heroMascotStage) el.heroMascotStage.classList.remove('anim-paused');
     const step = MASCOT_SEQUENCE[mascotIndex];
     setMascotState(step.name);
     mascotTimer = setTimeout(() => {
@@ -1865,6 +1947,7 @@
   }
 
   function nudgeMascotState(name, holdMs) {
+    if (window.AusbildungSettings && !window.AusbildungSettings.get().heroMascotAnimated) return;
     const idx = MASCOT_SEQUENCE.findIndex(s => s.name === name);
     if (idx >= 0) mascotIndex = idx;
     clearTimeout(mascotTimer);
@@ -1883,6 +1966,20 @@
       scheduleNextMascotStep();
       if (window.AusbildungFX) window.AusbildungFX.launchSparkles(e);
     });
+    if (window.AusbildungSettings) {
+      window.AusbildungSettings.onChange(s => {
+        if (s.heroMascotAnimated) {
+          scheduleNextMascotStep();
+        } else {
+          clearTimeout(mascotTimer);
+          if (el.heroMascotStage) el.heroMascotStage.classList.add('anim-paused');
+          setMascotState('type');
+        }
+        if (!s.rememberSearch) {
+          try { localStorage.removeItem(STORAGE_LAST_SEARCH); } catch (e) {}
+        }
+      });
+    }
   }
 
   function bindEvents() {
@@ -1947,9 +2044,12 @@
     });
     el.woInput.addEventListener('input', () => {
       nudgeMascotState('type', 3600);
-      if ((el.woInput.value || '').trim() && el.radiusSelect.value === '0') {
+      const val = (el.woInput.value || '').trim();
+      const plzM = val.match(/\b(\d{5})\b/);
+      state.woPlz = plzM ? plzM[1] : '';
+      if (val && el.radiusSelect.value === '0') {
         el.radiusSelect.value = '25';
-      } else if (!(el.woInput.value || '').trim()) {
+      } else if (!val) {
         el.radiusSelect.value = '0';
       }
       renderPortalsHub();

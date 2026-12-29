@@ -26,6 +26,18 @@ function toBase64Utf8(str) {
   return btoa(bin);
 }
 
+function normalizeBaWo(rawWo) {
+  if (!rawWo) return '';
+  const s = String(rawWo).trim();
+  const plzMatch = s.match(/\b(\d{5})\b/);
+  if (plzMatch) return plzMatch[1];
+  return s.replace(/\s*\/\s*/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function normCityToken(str) {
+  return String(str || '').toLowerCase().replace(/ä/g, 'a').replace(/ö/g, 'o').replace(/ü/g, 'u').replace(/ß/g, 'ss');
+}
+
 export default {
   async fetch(request) {
     if (request.method === 'OPTIONS') {
@@ -46,7 +58,7 @@ export default {
         q.set('page', params.get('page') || '1');
         q.set('size', params.get('size') || '20');
         const was = (params.get('was') || '').trim();
-        const wo = (params.get('wo') || '').trim();
+        const wo = normalizeBaWo(params.get('wo') || '');
         const umkreis = (params.get('umkreis') || '').trim();
         if (was) q.set('was', was);
         if (wo) {
@@ -92,11 +104,20 @@ export default {
       if (pathname === '/api/suggest-city') {
         const q = (params.get('q') || '').trim();
         if (q.length < 2) return jsonResponse([]);
-        const target = /^\d{2,5}$/.test(q)
-          ? `https://openplzapi.org/de/Localities?postalCode=${encodeURIComponent('^' + q)}&page=1&pageSize=10`
-          : `https://openplzapi.org/de/Localities?name=${encodeURIComponent('^' + q)}&page=1&pageSize=10`;
+        const isPlz = /^\d{2,5}$/.test(q);
+        const firstTok = q.split(/[\s/\-(),]+/).filter(Boolean)[0] || q;
+        const target = isPlz
+          ? `https://openplzapi.org/de/Localities?postalCode=${encodeURIComponent('^' + q)}&page=1&pageSize=15`
+          : `https://openplzapi.org/de/Localities?name=${encodeURIComponent('^' + firstTok)}&page=1&pageSize=40`;
         const upstream = await fetch(target, { headers: { 'Accept': 'application/json' } });
-        return jsonResponse(upstream.ok ? await upstream.text() : '[]');
+        if (!upstream.ok) return jsonResponse([]);
+        const list = await upstream.json();
+        const tokens = normCityToken(q).split(/[\s/\-(),]+/).filter(Boolean);
+        const filtered = (Array.isArray(list) ? list : []).filter(item => {
+          const blob = normCityToken(`${item.name || ''} ${(item.municipality && item.municipality.name) || ''} ${(item.district && item.district.name) || ''} ${(item.federalState && item.federalState.name) || ''} ${item.postalCode || ''}`);
+          return tokens.every(tk => blob.includes(tk));
+        }).slice(0, 15);
+        return jsonResponse(filtered);
       }
 
       if (pathname === '/api/extract') {

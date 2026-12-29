@@ -198,6 +198,8 @@
       .replace(/ö/g, 'o')
       .replace(/ü/g, 'u')
       .replace(/ß/g, 'ss')
+      .replace(/[\/\-(),.]+/g, ' ')
+      .replace(/\s+/g, ' ')
       .trim();
   }
 
@@ -270,17 +272,20 @@
       ].concat(CITY_SUGGESTIONS.slice(0, 10));
     }
     const qNorm = normalizeText(q);
+    const qTokens = qNorm.split(' ').filter(Boolean);
     const scored = [];
 
     for (const c of CITY_SUGGESTIONS) {
       const nameNorm = normalizeText(c.name);
       const ruNorm = normalizeText(c.ru);
       const stateNorm = normalizeText(c.state);
+      const combinedNorm = `${nameNorm} ${ruNorm} ${stateNorm} ${c.plz || ''}`;
 
       let score = 0;
       if (nameNorm.startsWith(qNorm)) score = 100;
       else if (ruNorm.split(',').some(part => part.trim().startsWith(qNorm))) score = 95;
       else if (c.plz && c.plz.startsWith(q)) score = 90;
+      else if (qTokens.length > 1 && qTokens.every(tok => combinedNorm.includes(tok))) score = 88;
       else if (nameNorm.includes(qNorm)) score = 75;
       else if (ruNorm.includes(qNorm)) score = 70;
       else if (stateNorm.startsWith(qNorm)) score = 50;
@@ -397,12 +402,16 @@
           try {
             const remoteItems = await fetchRemoteItems(query.trim());
             if (myToken !== remoteToken || !isOpen || input.value !== query) return;
-            const seen = new Set(localItems.map(x => normalizeText(x.name || x.title) + '|' + (x.plz || '')));
+            const seen = new Set(localItems.map(x => `${normalizeText(x.name || x.title)}|${normalizeText(x.state || '')}|${x.plz || ''}`));
             const merged = localItems.slice();
             for (const r of remoteItems) {
-              const key = normalizeText(r.name || r.title) + '|' + (r.plz || '');
-              const nameOnlyExists = merged.some(m => normalizeText(m.name) === normalizeText(r.name) && (!/^\d/.test(query.trim())));
-              if (!seen.has(key) && !nameOnlyExists) {
+              const key = `${normalizeText(r.name || r.title)}|${normalizeText(r.state || '')}|${r.plz || ''}`;
+              const samePlaceInState = merged.some(m =>
+                normalizeText(m.name) === normalizeText(r.name) &&
+                normalizeText(m.state || '') === normalizeText(r.state || '') &&
+                (!/^\d/.test(query.trim()))
+              );
+              if (!seen.has(key) && !samePlaceInState) {
                 seen.add(key);
                 merged.push(r);
               }
