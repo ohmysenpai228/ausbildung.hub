@@ -46,6 +46,7 @@
   let mapLayerGroup = null;
 
   const el = {
+    brandHomeBtn: document.getElementById('brandHomeBtn'),
     brandSub: document.getElementById('brandSub'),
     modePill: document.getElementById('modePill'),
     modeText: document.getElementById('modeText'),
@@ -1885,6 +1886,19 @@
   }
 
   function bindEvents() {
+    if (el.brandHomeBtn) {
+      el.brandHomeBtn.addEventListener('click', e => {
+        e.preventDefault();
+        if (state.showingSavedOnly) {
+          state.showingSavedOnly = false;
+          state.activeSource = 'all';
+          renderAll();
+        }
+        switchTab('search');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+    }
+
     el.mainTabs.querySelectorAll('.main-tab').forEach(btn => {
       btn.addEventListener('click', () => switchTab(btn.dataset.tab));
     });

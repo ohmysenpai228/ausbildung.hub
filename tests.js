@@ -476,79 +476,180 @@
         de: 'Online-Shops, Social Media, Grafik & Marketing. Kreativ, modern und digital geprägt.',
         en: 'Online stores, visual design, content & marketing. Creative, modern, and digital.'
       }
+    },
+    {
+      id: 'finance', query: 'Industriekaufmann', icon: '💼',
+      title: { ru: 'Industriekaufmann / Bankkaufmann (Бизнес / Финансы)', uk: 'Industriekaufmann / Bankkaufmann (Бізнес / Фінанси)', de: 'Industriekaufmann / Bankkaufmann', en: 'Industrial / Banking Management' },
+      salary: '1 150 – 1 380 €', comp: 'high',
+      desc: {
+        ru: 'Закупки, финансы, аналитика, переговоры в крупных корпорациях и банках. Престижный старт и отличные перспективы.',
+        uk: 'Закупівлі, фінанси, аналітика, переговори у великих корпораціях і банках. Престижний старт і сильні перспективи.',
+        de: 'Einkauf, Controlling, Finanzen & Vertrieb in großen Unternehmen oder Banken. Starkes Gehalt & Karrierepfad.',
+        en: 'Procurement, finance, analytics & corporate operations in major firms and banks. Strong pay and career ladder.'
+      }
+    },
+    {
+      id: 'shk', query: 'Anlagenmechaniker Sanitär Heizung Klimatechnik', icon: '🛠️',
+      title: { ru: 'Anlagenmechaniker SHK & Handwerk (Ремесло / Монтаж)', uk: 'Anlagenmechaniker SHK & Handwerk (Ремесло / Монтаж)', de: 'Anlagenmechaniker/in SHK & Handwerk', en: 'HVAC / Plumbing & Skilled Crafts' },
+      salary: '1 020 – 1 260 €', comp: 'low',
+      desc: {
+        ru: 'Отопление, тепловые насосы, климат, сантехника. Огромный спрос по всей Германии, легко поступить и открыть своё дело (Meister).',
+        uk: 'Опалення, теплові насоси, клімат, сантехніка. Величезний попит по всій Німеччині, легко вступити й відкрити власну справу.',
+        de: 'Wärmepumpen, Klima- & Heizungstechnik. Krisensicher, extrem gefragt und super Chancen bis zum Meistertitel.',
+        en: 'Heat pumps, HVAC & modern building systems. Recession-proof, huge demand, great path to Master craftsman.'
+      }
+    },
+    {
+      id: 'retail', query: 'Kaufmann im Einzelhandel', icon: '🛍️',
+      title: { ru: 'Kaufmann/-frau im Einzelhandel (Торговля / Продажи)', uk: 'Kaufmann/-frau im Einzelhandel (Торгівля / Продажі)', de: 'Kaufmann/-frau im Einzelhandel', en: 'Retail & Sales Management' },
+      salary: '1 050 – 1 280 €', comp: 'low',
+      desc: {
+        ru: 'Консультация покупателей, управление магазином, закупки. Огромное количество мест по всей Германии (от dm и Lidl до брендовых бутиков).',
+        uk: 'Консультація покупців, управління магазином, закупівлі. Величезна кількість місць по всій Німеччині.',
+        de: 'Kundenberatung, Warenwirtschaft & Filialleitung. Tausende offene Stellen bundesweit mit schnellen Aufstiegschancen.',
+        en: 'Customer advising, merchandising & store leadership. Thousands of openings nationwide with fast promotion paths.'
+      }
     }
   ];
 
-  // 10 Career Matcher Questions
+  // 16 Career Matcher Questions
   const CAREER_QUESTIONS = [
     {
       q: { ru: '1. С чем тебе приятнее всего работать каждый день?', uk: '1. З чим тобі найприємніше працювати щодня?', de: '1. Womit arbeitest du im Alltag am liebsten?', en: '1. What do you enjoy working with most?' },
       options: [
         { label: { ru: '💻 Компьютеры, программы, интернет', uk: '💻 Комп’ютери, програми, інтернет', de: '💻 Computer, Software & Technik', en: '💻 Computers, code & digital tools' }, w: { it: 4, digital: 3, buero: 1 } },
         { label: { ru: '🩺 Помощь людям, здоровье, забота', uk: '🩺 Допомога людям, здоров’я, турбота', de: '🩺 Menschen helfen & Gesundheit', en: '🩺 Helping people & healthcare' }, w: { pflege: 4, mfa: 4 } },
-        { label: { ru: '🔧 Машины, инструменты, электрика, руки', uk: '🔧 Машини, інструменти, електрика, руки', de: '🔧 Technik, Fahrzeuge & Handwerk', en: '🔧 Machines, electronics & hands-on work' }, w: { kfz: 4, elektro: 4, logistik: 1 } },
-        { label: { ru: '📋 Документы, планирование, цифры, порядок', uk: '📋 Документи, планування, цифри, порядок', de: '📋 Organisation, Zahlen & Büro', en: '📋 Organizing, planning & numbers' }, w: { buero: 4, digital: 2, logistik: 2 } },
-        { label: { ru: '🍽️ Гости, отели, кухня, живое общение', uk: '🍽️ Гості, готелі, кухня, живе спілкування', de: '🍽️ Gäste, Service & Gastronomie', en: '🍽️ Guests, hospitality & food' }, w: { hotel: 4, mfa: 1 } }
+        { label: { ru: '🔧 Машины, инструменты, электрика, монтаж', uk: '🔧 Машини, інструменти, електрика, монтаж', de: '🔧 Technik, Fahrzeuge & Handwerk', en: '🔧 Machines, electronics & hands-on craft' }, w: { kfz: 4, elektro: 4, shk: 4, logistik: 1 } },
+        { label: { ru: '📋 Документы, финансы, планирование, бизнес', uk: '📋 Документи, фінанси, планування, бізнес', de: '📋 Organisation, Zahlen & Wirtschaft', en: '📋 Organization, finance & business' }, w: { buero: 4, finance: 4, digital: 2, logistik: 1 } },
+        { label: { ru: '🍽️ Гости, клиенты, отели, сервис, продажи', uk: '🍽️ Гості, клієнти, готелі, сервіс, продажі', de: '🍽️ Gäste, Kundenberatung, Hotel & Verkauf', en: '🍽️ Guests, retail, hospitality & service' }, w: { hotel: 4, retail: 4, mfa: 1 } }
       ]
     },
     {
       q: { ru: '2. Какой формат рабочего дня тебе комфортнее?', uk: '2. Який формат робочого дня тобі комфортніший?', de: '2. Welcher Arbeitsalltag passt am besten zu dir?', en: '2. Which work environment fits you best?' },
       options: [
-        { label: { ru: '🪑 Спокойно в офисе (желательно с Homeoffice)', uk: '🪑 Спокійно в офісі (бажано з Homeoffice)', de: '🪑 Büro / Schreibtisch (gern mit Homeoffice)', en: '🪑 Calm office (ideally with remote days)' }, w: { it: 3, buero: 4, digital: 3 } },
+        { label: { ru: '🪑 Спокойно в офисе (желательно с Homeoffice)', uk: '🪑 Спокійно в офісі (бажано з Homeoffice)', de: '🪑 Büro / Schreibtisch (gern mit Homeoffice)', en: '🪑 Calm office (ideally with remote days)' }, w: { it: 3, buero: 4, digital: 3, finance: 4 } },
         { label: { ru: '🏥 В клинике или врачебном кабинете', uk: '🏥 У клініці або лікарському кабінеті', de: '🏥 Klinik, Praxis oder Pflegeeinrichtung', en: '🏥 Hospital, clinic or doctor’s office' }, w: { pflege: 3, mfa: 4 } },
-        { label: { ru: '🏭 В мастерской, на производстве или складе', uk: '🏭 У майстерні, на виробництві чи складі', de: '🏭 Werkstatt, Industrie oder Lager', en: '🏭 Workshop, plant or warehouse' }, w: { kfz: 3, elektro: 3, logistik: 4 } },
-        { label: { ru: '✨ В движении: отель, ресторан, события', uk: '✨ У русі: готель, ресторан, події', de: '✨ Dynamisch: Hotel, Restaurant, Events', en: '✨ Dynamic: hotel, restaurant, events' }, w: { hotel: 4 } }
+        { label: { ru: '🏭 В мастерской, на объектах, заводе или складе', uk: '🏭 У майстерні, на об’єктах, заводі чи складі', de: '🏭 Werkstatt, Baustelle, Industrie oder Lager', en: '🏭 Workshop, job site, plant or warehouse' }, w: { kfz: 3, elektro: 3, shk: 4, logistik: 4 } },
+        { label: { ru: '✨ В движении: отель, ресторан, магазин', uk: '✨ У русі: готель, ресторан, магазин', de: '✨ Dynamisch: Hotel, Gastronomie oder Store', en: '✨ Dynamic: hotel, restaurant or store' }, w: { hotel: 4, retail: 4 } }
       ]
     },
     {
       q: { ru: '3. Твоя главная сильная сторона?', uk: '3. Твоя головна сильна сторона?', de: '3. Was ist deine größte Stärke?', en: '3. What is your strongest trait?' },
       options: [
-        { label: { ru: '🧠 Логика, решение сложных задач', uk: '🧠 Логіка, розв’язання складних задач', de: '🧠 Logisches Denken & Problemlösen', en: '🧠 Logic & problem solving' }, w: { it: 4, elektro: 3, kfz: 2 } },
-        { label: { ru: '❤️ Эмпатия, терпение, доброжелательность', uk: '❤️ Емпатія, терпіння, доброзичливість', de: '❤️ Empathie, Geduld & Hilfsbereitschaft', en: '❤️ Empathy, patience & kindness' }, w: { pflege: 4, mfa: 3, hotel: 2 } },
-        { label: { ru: '🛠️ Практичность, ловкость рук', uk: '🛠️ Практичність, вправність рук', de: '🛠️ Handwerkliches Geschick & Praxis', en: '🛠️ Practical hands-on skills' }, w: { kfz: 4, elektro: 3, logistik: 3 } },
-        { label: { ru: '📊 Аккуратность, структура и дедлайны', uk: '📊 Акуратність, структура й дедлайни', de: '📊 Struktur, Genauigkeit & Organisation', en: '📊 Structure, accuracy & organization' }, w: { buero: 4, logistik: 2, mfa: 2 } },
-        { label: { ru: '🎨 Креатив, вкус, маркетинг и тренды', uk: '🎨 Креатив, смак, маркетинг і тренди', de: '🎨 Kreativität, Design & Trends', en: '🎨 Creativity, design & trends' }, w: { digital: 4, hotel: 2 } }
+        { label: { ru: '🧠 Логика, аналитика и решение сложных задач', uk: '🧠 Логіка, аналітика та розв’язання задач', de: '🧠 Logisches Denken & Analyse', en: '🧠 Logic, analysis & problem solving' }, w: { it: 4, elektro: 3, finance: 3, kfz: 2 } },
+        { label: { ru: '❤️ Эмпатия, терпение, доброжелательность', uk: '❤️ Емпатія, терпіння, доброзичливість', de: '❤️ Empathie, Geduld & Hilfsbereitschaft', en: '❤️ Empathy, patience & kindness' }, w: { pflege: 4, mfa: 3, hotel: 2, retail: 2 } },
+        { label: { ru: '🛠️ Практичность, ловкость рук и техника', uk: '🛠️ Практичність, вправність рук і техніка', de: '🛠️ Handwerkliches Geschick & Praxis', en: '🛠️ Practical hands-on skills' }, w: { kfz: 4, elektro: 3, shk: 4, logistik: 3 } },
+        { label: { ru: '📊 Аккуратность, структура, цифры и дедлайны', uk: '📊 Акуратність, структура, цифри й дедлайни', de: '📊 Struktur, Genauigkeit & Zahlen', en: '📊 Structure, accuracy & numbers' }, w: { buero: 4, finance: 4, logistik: 2, mfa: 2 } },
+        { label: { ru: '🎨 Креатив, вкус, маркетинг и общение', uk: '🎨 Креатив, смак, маркетинг і спілкування', de: '🎨 Kreativität, Design & Kommunikation', en: '🎨 Creativity, design & communication' }, w: { digital: 4, hotel: 2, retail: 3 } }
       ]
     },
     {
       q: { ru: '4. Как ты относишься к сменному графику и выходным?', uk: '4. Як ти ставишся до змінного графіка та вихідних?', de: '4. Wie stehst du zu Schichtdienst & Wochenendarbeit?', en: '4. How do you feel about shift or weekend work?' },
       options: [
-        { label: { ru: '🕘 Хочу стабильно Пн–Пт днём', uk: '🕘 Хочу стабільно Пн–Пт вдень', de: '🕘 Lieber feste Zeiten Mo–Fr tagsüber', en: '🕘 Prefer steady Mon–Fri daytime' }, w: { buero: 3, it: 3, digital: 3, mfa: 3, elektro: 1 } },
-        { label: { ru: '⚖️ Готов к сменам, если высокая зарплата / бонусы', uk: '⚖️ Готовий до змін, якщо висока зарплата / бонуси', de: '⚖️ Schichtdienst ist okay bei guter Bezahlung', en: '⚖️ Fine with shifts if pay & bonuses are strong' }, w: { pflege: 3, elektro: 2, logistik: 2 } },
-        { label: { ru: '🌟 Не против вечеров/выходных ради живой атмосферы', uk: '🌟 Не проти вечорів/вихідних заради живої атмосфери', de: '🌟 Kein Problem mit flexiblen Zeiten & Events', en: '🌟 Flexible hours & lively atmosphere sound great' }, w: { hotel: 4, pflege: 2 } }
+        { label: { ru: '🕘 Хочу стабильно Пн–Пт днём', uk: '🕘 Хочу стабільно Пн–Пт вдень', de: '🕘 Lieber feste Zeiten Mo–Fr tagsüber', en: '🕘 Prefer steady Mon–Fri daytime' }, w: { buero: 3, it: 3, digital: 3, finance: 3, mfa: 3, shk: 2 } },
+        { label: { ru: '⚖️ Готов к сменам ради высокой зарплаты и бонусов', uk: '⚖️ Готовий до змін заради високої зарплати', de: '⚖️ Schichtdienst ist okay bei guter Bezahlung', en: '⚖️ Fine with shifts if pay & bonuses are strong' }, w: { pflege: 3, elektro: 2, logistik: 2, retail: 2 } },
+        { label: { ru: '🌟 Не против вечеров/выходных ради живой атмосферы', uk: '🌟 Не проти вечорів/вихідних заради атмосфери', de: '🌟 Kein Problem mit flexiblen Zeiten & Events', en: '🌟 Flexible hours & lively atmosphere sound great' }, w: { hotel: 4, retail: 3, pflege: 2 } }
       ]
     },
     {
       q: { ru: '5. Что для тебя важнее всего прямо сейчас?', uk: '5. Що для тебе найважливіше прямо зараз?', de: '5. Was ist dir bei der Ausbildung am wichtigsten?', en: '5. What matters most to you right now?' },
       options: [
-        { label: { ru: '💶 Максимальная зарплата и перспектива роста', uk: '💶 Максимальна зарплата і перспектива росту', de: '💶 Hohe Vergütung & Karrierechancen', en: '💶 High salary & career upside' }, w: { it: 3, pflege: 3, elektro: 3 } },
-        { label: { ru: '🚀 Проще поступить и быстро найти место', uk: '🚀 Легше вступити й швидко знайти місце', de: '🚀 Leichter Einstieg & sehr gute Chancen', en: '🚀 Easier entry & high demand' }, w: { pflege: 3, hotel: 3, logistik: 3, elektro: 2, mfa: 2 } },
+        { label: { ru: '💶 Максимальная зарплата и перспектива роста', uk: '💶 Максимальна зарплата і перспектива росту', de: '💶 Hohe Vergütung & Karrierechancen', en: '💶 High salary & career upside' }, w: { it: 3, pflege: 3, finance: 4, elektro: 3 } },
+        { label: { ru: '🚀 Проще поступить и быстро найти место', uk: '🚀 Легше вступити й швидко знайти місце', de: '🚀 Leichter Einstieg & sehr gute Chancen', en: '🚀 Easier entry & high demand' }, w: { pflege: 3, hotel: 3, logistik: 3, shk: 3, retail: 3, elektro: 2, mfa: 2 } },
         { label: { ru: '🏡 Часто помощь с жильём / питанием', uk: '🏡 Часто допомога з житлом / харчуванням', de: '🏡 Unterstützung bei Wohnung / Verpflegung', en: '🏡 Housing or meal support' }, w: { hotel: 4, pflege: 2 } },
-        { label: { ru: '🧘 Спокойная работа без тяжёлых нагрузок', uk: '🧘 Спокійна робота без важких навантажень', de: '🧘 Ruhiger Arbeitsplatz ohne schwere körperliche Arbeit', en: '🧘 Calm work without heavy physical strain' }, w: { buero: 3, it: 3, digital: 3, mfa: 2 } }
+        { label: { ru: '🧘 Спокойная работа без тяжёлых нагрузок', uk: '🧘 Спокійна робота без важких навантажень', de: '🧘 Ruhiger Arbeitsplatz ohne körperliche Härte', en: '🧘 Calm work without heavy physical strain' }, w: { buero: 3, it: 3, digital: 3, finance: 3, mfa: 2 } }
       ]
     },
     {
       q: { ru: '6. Какой у тебя уровень немецкого на момент подачи?', uk: '6. Який у тебе рівень німецької на момент подачі?', de: '6. Welches Deutsch-Niveau hast du aktuell?', en: '6. What is your German level when applying?' },
       options: [
-        { label: { ru: '🌱 A2 – B1 (учу активно)', uk: '🌱 A2 – B1 (активно вчу)', de: '🌱 A2 – B1 (lerne aktiv weiter)', en: '🌱 A2 – B1 (actively improving)' }, w: { logistik: 3, hotel: 3, kfz: 2, elektro: 2 } },
-        { label: { ru: '🌿 Уверенный B2', uk: '🌿 Впевнений B2', de: '🌿 Sicheres B2-Niveau', en: '🌿 Solid B2' }, w: { pflege: 3, it: 2, buero: 2, mfa: 3, elektro: 2, kfz: 2 } },
-        { label: { ru: '🌳 C1+ или родной', uk: '🌳 C1+ або рідна', de: '🌳 C1+ oder Muttersprache', en: '🌳 C1+ or native' }, w: { buero: 3, digital: 3, it: 3, mfa: 2 } }
+        { label: { ru: '🌱 A2 – B1 (учу активно)', uk: '🌱 A2 – B1 (активно вчу)', de: '🌱 A2 – B1 (lerne aktiv weiter)', en: '🌱 A2 – B1 (actively improving)' }, w: { logistik: 3, hotel: 3, kfz: 2, shk: 3, retail: 2, elektro: 2 } },
+        { label: { ru: '🌿 Уверенный B2', uk: '🌿 Впевнений B2', de: '🌿 Sicheres B2-Niveau', en: '🌿 Solid B2' }, w: { pflege: 3, it: 2, buero: 2, mfa: 3, elektro: 2, kfz: 2, retail: 2, finance: 1 } },
+        { label: { ru: '🌳 C1+ или родной', uk: '🌳 C1+ або рідна', de: '🌳 C1+ oder Muttersprache', en: '🌳 C1+ or native' }, w: { buero: 3, finance: 4, digital: 3, it: 3, mfa: 2 } }
       ]
     },
     {
-      q: { ru: '7. Как ты относишься к общению с незнакомыми людьми / клиентами?', uk: '7. Як ти ставишся до спілкування з незнайомцями / клієнтами?', de: '7. Wie gern kommunizierst du mit Kunden oder Patienten?', en: '7. How do you feel about talking with customers/patients?' },
+      q: { ru: '7. Какое у тебя школьное образование?', uk: '7. Яка в тебе шкільна освіта?', de: '7. Welchen Schulabschluss bringst du mit?', en: '7. What school qualification do you have?' },
       options: [
-        { label: { ru: '🎧 Лучше минимум общения, люблю фокус на задачах', uk: '🎧 Краще мінімум спілкування, люблю фокус на задачах', de: '🎧 Lieber konzentriert im Team statt viel Kundenkontakt', en: '🎧 Prefer focused tasks over constant client talk' }, w: { it: 3, logistik: 3, elektro: 2, kfz: 2 } },
-        { label: { ru: '🤝 В меру: коллеги + деловая переписка', uk: '🤝 В міру: колеги + ділове листування', de: '🤝 Ausgewogen: Team & geschäftliche Kommunikation', en: '🤝 Balanced: team & business communication' }, w: { buero: 3, digital: 3, mfa: 2 } },
-        { label: { ru: '🗣️ Обожаю людей, легко нахожу общий язык!', uk: '🗣️ Обожнюю людей, легко знаходжу спільну мову!', de: '🗣️ Ich liebe direkten Kontakt mit Menschen!', en: '🗣️ Love meeting and helping people every day!' }, w: { hotel: 4, pflege: 3, mfa: 3 } }
+        { label: { ru: '📘 9 классов / Hauptschulabschluss', uk: '📘 9 класів / Hauptschulabschluss', de: '📘 Hauptschulabschluss', en: '📘 Secondary (Hauptschule / 9 yrs)' }, w: { shk: 3, logistik: 3, kfz: 3, hotel: 3, retail: 3 } },
+        { label: { ru: '📗 10–11 классов / Mittlere Reife', uk: '📗 10–11 класів / Mittlere Reife', de: '📗 Mittlere Reife / Realschule', en: '📗 Intermediate (Mittlere Reife)' }, w: { pflege: 3, mfa: 3, buero: 3, elektro: 3, kfz: 2, retail: 2, it: 2 } },
+        { label: { ru: '🎓 Abitur / Fachabitur / Университет', uk: '🎓 Abitur / Fachabitur / Університет', de: '🎓 Abitur / Fachhochschulreife / Studium', en: '🎓 High School (Abitur) / University' }, w: { it: 4, finance: 4, digital: 3, buero: 2, elektro: 2 } }
       ]
     },
     {
-      q: { ru: '8. Как ты относишься к физической активности на работе?', uk: '8. Як ти ставишся до фізичної активності на роботі?', de: '8. Wie stehst du zu Bewegung und körperlicher Arbeit?', en: '8. How do you feel about being active on your feet?' },
+      q: { ru: '8. Как ты относишься к общению с незнакомыми людьми / клиентами?', uk: '8. Як ти ставишся до спілкування з незнайомцями / клієнтами?', de: '8. Wie gern kommunizierst du mit Kunden oder Patienten?', en: '8. How do you feel about talking with customers/patients?' },
       options: [
-        { label: { ru: '💺 Предпочитаю работу за компьютером / столом', uk: '💺 Надаю перевагу роботі за комп’ютером / столом', de: '💺 Lieber am Computer / Schreibtisch', en: '💺 Prefer desk & computer work' }, w: { it: 4, buero: 4, digital: 4 } },
-        { label: { ru: '🚶 Люблю баланс: и пройтись, и за компьютером', uk: '🚶 Люблю баланс: і пройтись, і за комп’ютером', de: '🚶 Mischung aus Bewegung und Organisation', en: '🚶 Mix of moving around and desk tasks' }, w: { mfa: 3, hotel: 2, pflege: 2 } },
-        { label: { ru: '💪 Люблю двигаться и видеть физический результат', uk: '💪 Люблю рухатись і бачити фізичний результат', de: '💪 Aktiv anpacken und greifbare Ergebnisse sehen', en: '💪 Love moving and building/fixing real things' }, w: { kfz: 4, elektro: 4, logistik: 4, pflege: 2 } }
+        { label: { ru: '🎧 Лучше минимум общения, люблю фокус на задачах', uk: '🎧 Краще мінімум спілкування, фокус на задачах', de: '🎧 Lieber konzentriert im Team statt viel Kundenkontakt', en: '🎧 Prefer focused tasks over constant client talk' }, w: { it: 3, logistik: 3, elektro: 2, kfz: 2, shk: 2 } },
+        { label: { ru: '🤝 В меру: коллеги + деловая переписка', uk: '🤝 В міру: колеги + ділове листування', de: '🤝 Ausgewogen: Team & geschäftliche Kommunikation', en: '🤝 Balanced: team & business communication' }, w: { buero: 3, finance: 3, digital: 3, mfa: 2 } },
+        { label: { ru: '🗣️ Обожаю людей, легко нахожу общий язык!', uk: '🗣️ Обожнюю людей, легко знаходжу спільну мову!', de: '🗣️ Ich liebe direkten Kontakt mit Menschen!', en: '🗣️ Love meeting and helping people every day!' }, w: { hotel: 4, retail: 4, pflege: 3, mfa: 3 } }
+      ]
+    },
+    {
+      q: { ru: '9. Как ты относишься к физической активности на работе?', uk: '9. Як ти ставишся до фізичної активності на роботі?', de: '9. Wie stehst du zu Bewegung und körperlicher Arbeit?', en: '9. How do you feel about being active on your feet?' },
+      options: [
+        { label: { ru: '💺 Предпочитаю работу за компьютером / столом', uk: '💺 Надаю перевагу роботі за комп’ютером / столом', de: '💺 Lieber am Computer / Schreibtisch', en: '💺 Prefer desk & computer work' }, w: { it: 4, buero: 4, finance: 4, digital: 4 } },
+        { label: { ru: '🚶 Люблю баланс: и пройтись, и за компьютером', uk: '🚶 Люблю баланс: і пройтись, і за комп’ютером', de: '🚶 Mischung aus Bewegung und Organisation', en: '🚶 Mix of moving around and desk tasks' }, w: { mfa: 3, retail: 3, hotel: 2, pflege: 2 } },
+        { label: { ru: '💪 Люблю двигаться и видеть физический результат', uk: '💪 Люблю рухатись і бачити фізичний результат', de: '💪 Aktiv anpacken und greifbare Ergebnisse sehen', en: '💪 Love moving and building/fixing real things' }, w: { kfz: 4, elektro: 4, shk: 4, logistik: 4, pflege: 2 } }
+      ]
+    },
+    {
+      q: { ru: '10. Как у тебя с математикой, таблицами и точными расчётами?', uk: '10. Як у тебе з математикою, таблицями та розрахунками?', de: '10. Wie kommst du mit Mathe, Zahlen & Tabellen klar?', en: '10. How comfortable are you with math, spreadsheets & numbers?' },
+      options: [
+        { label: { ru: '📈 Отлично! Люблю цифры, формулы и расчёты', uk: '📈 Чудово! Люблю цифри, формули й розрахунки', de: '📈 Super! Zahlen, Formeln & Logik liegen mir', en: '📈 Great! I enjoy numbers, formulas & logic' }, w: { it: 4, finance: 4, elektro: 3, buero: 2 } },
+        { label: { ru: '⚖️ Нормально для базовых расчётов и счетов', uk: '⚖️ Нормально для базових розрахунків і рахунків', de: '⚖️ Okay für Alltagsrechnung, Preise & Maße', en: '⚖️ Fine for practical everyday math & measurements' }, w: { buero: 2, kfz: 2, shk: 2, logistik: 3, retail: 3, digital: 2 } },
+        { label: { ru: '💬 Предпочитаю живую работу с людьми вместо формул', uk: '💬 Віддаю перевагу живій роботі з людьми', de: '💬 Lieber praxisnah mit Menschen statt viel Mathe', en: '💬 Prefer hands-on people work over heavy math' }, w: { pflege: 3, hotel: 3, mfa: 2 } }
+      ]
+    },
+    {
+      q: { ru: '11. Какой предмет в школе давался легче или нравился больше всего?', uk: '11. Який предмет у школі давався легше чи подобався найбільше?', de: '11. Welches Schulfach mochtest du am liebsten?', en: '11. Which school subject did you enjoy or excel at most?' },
+      options: [
+        { label: { ru: '💻 Информатика и математика', uk: '💻 Інформатика та математика', de: '💻 Informatik & Mathematik', en: '💻 Computer science & math' }, w: { it: 4, finance: 2, digital: 2 } },
+        { label: { ru: '🧬 Биология, химия, забота о здоровье', uk: '🧬 Біологія, хімія, здоров’я', de: '🧬 Biologie & Gesundheit', en: '🧬 Biology & health' }, w: { pflege: 4, mfa: 4 } },
+        { label: { ru: '⚙️ Физика, технологии и труд', uk: '⚙️ Фізика, технології та праця', de: '⚙️ Physik, Technik & Werken', en: '⚙️ Physics & workshop tech' }, w: { elektro: 4, kfz: 4, shk: 4 } },
+        { label: { ru: '📊 Экономика, обществознание, организация', uk: '📊 Економіка, суспільствознавство', de: '📊 Wirtschaft, Politik & Organisation', en: '📊 Economics & business studies' }, w: { finance: 4, buero: 3, retail: 3, logistik: 2 } },
+        { label: { ru: '🌍 Иностранные языки, искусство и медиа', uk: '🌍 Іноземні мови, мистецтво й медіа', de: '🌍 Sprachen, Kunst & Medien', en: '🌍 Languages, arts & media' }, w: { digital: 4, hotel: 4, retail: 2 } }
+      ]
+    },
+    {
+      q: { ru: '12. Как ты действуешь в стрессовой или срочной ситуации?', uk: '12. Як ти дієш у стресовій чи терміновій ситуації?', de: '12. Wie reagierst du in stressigen Situationen?', en: '12. How do you react under pressure or urgent deadlines?' },
+      options: [
+        { label: { ru: '🧊 Спокойно ищу причину по шагам и чиню проблему', uk: '🧊 Спокійно шукаю причину і виправляю проблему', de: '🧊 Bleibe ruhig und analysiere systematisch', en: '🧊 Stay calm and debug systematically' }, w: { it: 3, elektro: 3, kfz: 3, shk: 2 } },
+        { label: { ru: '🫶 Успокаиваю людей, беру заботу на себя', uk: '🫶 Заспокоюю людей, беру турботу на себе', de: '🫶 Gebe anderen Ruhe und handle empathisch', en: '🫶 Reassure people and step in empathetically' }, w: { pflege: 4, mfa: 3, hotel: 3 } },
+        { label: { ru: '📝 Быстро расставляю приоритеты и всё организую', uk: '📝 Швидко розставляю пріоритети й організую', de: '📝 Priorisiere sofort und organisiere den Ablauf', en: '📝 Prioritize fast and coordinate everything' }, w: { buero: 3, finance: 3, logistik: 3, retail: 3, digital: 2 } }
+      ]
+    },
+    {
+      q: { ru: '13. Тебе ближе чёткие стандарты или свобода и творчество?', uk: '13. Тобі ближче чіткі стандарти чи свобода й творчість?', de: '13. Magst du lieber klare Abläufe oder kreativen Freiraum?', en: '13. Do you prefer clear procedures or creative freedom?' },
+      options: [
+        { label: { ru: '📐 Чёткие правила, нормы, точность и безопасность', uk: '📐 Чіткі правила, норми, точність і безпека', de: '📐 Klare Regeln, Standards & Sicherheit', en: '📐 Clear standards, precision & safety' }, w: { finance: 3, elektro: 3, pflege: 3, mfa: 3, logistik: 3, shk: 2 } },
+        { label: { ru: '🔄 Смесь: понятная система + поиск умных решений', uk: '🔄 Суміш: зрозуміла система + розумні рішення', de: '🔄 Mix aus Struktur und eigenen Lösungen', en: '🔄 Structure plus clever problem solving' }, w: { it: 4, kfz: 3, buero: 3, retail: 2 } },
+        { label: { ru: '✨ Максимум творчества, идей и визуальной красоты', uk: '✨ Максимум творчості, ідей і візуальної краси', de: '✨ Viel Kreativität, Ideen & Gestaltung', en: '✨ Maximum creativity, ideas & visual polish' }, w: { digital: 4, hotel: 3 } }
+      ]
+    },
+    {
+      q: { ru: '14. Насколько тебе важны английский язык и международная среда?', uk: '14. Наскільки важливі англійська мова та міжнародне середовище?', de: '14. Wie wichtig sind dir Englisch & Internationalität?', en: '14. How important are English & an international environment?' },
+      options: [
+        { label: { ru: '🌐 Очень! Хочу использовать английский в работе', uk: '🌐 Дуже! Хочу використовувати англійську в роботі', de: '🌐 Sehr! Ich nutze gern Englisch im Job', en: '🌐 Very! I want to use English regularly' }, w: { it: 4, hotel: 4, digital: 3, finance: 2 } },
+        { label: { ru: '🤝 Не против иногда, но не обязательно', uk: '🤝 Не проти інколи, але не обов’язково', de: '🤝 Ab und zu okay, aber kein Muss', en: '🤝 Occasionally fine, not essential' }, w: { buero: 2, retail: 2, logistik: 2, elektro: 2, kfz: 1 } },
+        { label: { ru: '🇩🇪 Лучше работать полностью на немецком', uk: '🇩🇪 Краще працювати повністю німецькою', de: '🇩🇪 Lieber komplett auf Deutsch arbeiten', en: '🇩🇪 Prefer working purely in German' }, w: { pflege: 3, mfa: 3, shk: 3, buero: 2 } }
+      ]
+    },
+    {
+      q: { ru: '15. Какую роль в команде ты обычно берёшь на себя?', uk: '15. Яку роль у команді ти зазвичай береш на себе?', de: '15. Welche Rolle übernimmst du im Team am liebsten?', en: '15. Which role do you naturally take in a team?' },
+      options: [
+        { label: { ru: '💻 Технарь — настраиваю, разбираюсь, чиню', uk: '💻 Технар — налаштовую, розбираюсь, лагоджу', de: '💻 Technik-Profi — tüfteln, lösen, reparieren', en: '💻 Tech fixer — configure, debug & repair' }, w: { it: 4, elektro: 4, kfz: 4, shk: 3 } },
+        { label: { ru: '📋 Координатор — держу сроки, бюджет и порядок', uk: '📋 Координатор — тримаю терміни й порядок', de: '📋 Koordinator — Plan, Budget & Überblick', en: '📋 Coordinator — schedule, budget & order' }, w: { buero: 4, finance: 4, logistik: 3 } },
+        { label: { ru: '💖 Душа команды — забочусь и помогаю всем', uk: '💖 Душа команди — дбаю і допомагаю всім', de: '💖 Herz des Teams — kümmern & motivieren', en: '💖 Caretaker — support & connect everyone' }, w: { pflege: 4, mfa: 3, hotel: 3, retail: 3 } },
+        { label: { ru: '🎨 Генератор идей — презентации, соцсети, подача', uk: '🎨 Генератор ідей — презентації, подача', de: '🎨 Ideengeber — Design, Marketing & Auftritt', en: '🎨 Creative spark — presentation, design & pitch' }, w: { digital: 4, retail: 2, hotel: 2 } }
+      ]
+    },
+    {
+      q: { ru: '16. Какой результат работы приносит тебе больше всего кайфа?', uk: '16. Який результат роботи приносить найбільше задоволення?', de: '16. Welches Ergebnis macht dich am stolzesten?', en: '16. Which work outcome gives you the most satisfaction?' },
+      options: [
+        { label: { ru: '🚀 Работающая программа, сайт или настроенная система', uk: '🚀 Працююча програма, сайт чи система', de: '🚀 Ein laufendes Programm, System oder Projekt', en: '🚀 A working app, website or system' }, w: { it: 4, digital: 3, elektro: 2 } },
+        { label: { ru: '😊 Искреннее «спасибо» человека, которому ты помог', uk: '😊 Щире «дякую» людини, якій ти допоміг', de: '😊 Ein ehrliches „Danke“ von Menschen', en: '😊 A heartfelt thank-you from someone you helped' }, w: { pflege: 4, mfa: 4, hotel: 3, retail: 2 } },
+        { label: { ru: '🔩 Отремонтированная машина, монтаж или собранный узел', uk: '🔩 Відремонтоване авто, монтаж чи зібраний вузол', de: '🔩 Ein repariertes Fahrzeug oder fertige Anlage', en: '🔩 A repaired vehicle, wired system or installation' }, w: { kfz: 4, shk: 4, elektro: 4, logistik: 2 } },
+        { label: { ru: '📊 Успешная сделка, идеальный отчёт и порядок в делах', uk: '📊 Успішна угода, ідеальний звіт і порядок', de: '📊 Ein erfolgreicher Abschluss & perfekte Zahlen', en: '📊 A closed deal, clean report & flawless execution' }, w: { finance: 4, buero: 4, retail: 3, logistik: 2 } }
       ]
     }
   ];
@@ -598,22 +699,35 @@
 
   function computeCareerMatches() {
     const scores = {};
-    CAREER_PROFILES.forEach(p => { scores[p.id] = 0; });
-    careerChoices.forEach((optIdx, qIdx) => {
-      const q = CAREER_QUESTIONS[qIdx];
-      if (!q || !q.options[optIdx]) return;
-      const weights = q.options[optIdx].w || {};
-      Object.keys(weights).forEach(pid => {
-        scores[pid] = (scores[pid] || 0) + weights[pid];
+    const maxPossible = {};
+    CAREER_PROFILES.forEach(p => { scores[p.id] = 0; maxPossible[p.id] = 0; });
+
+    CAREER_QUESTIONS.forEach((q, qIdx) => {
+      CAREER_PROFILES.forEach(p => {
+        let bestInQ = 0;
+        q.options.forEach(opt => {
+          const v = (opt.w && opt.w[p.id]) || 0;
+          if (v > bestInQ) bestInQ = v;
+        });
+        maxPossible[p.id] += bestInQ;
       });
+
+      const optIdx = careerChoices[qIdx];
+      if (optIdx !== undefined && q.options[optIdx]) {
+        const weights = q.options[optIdx].w || {};
+        Object.keys(weights).forEach(pid => {
+          scores[pid] = (scores[pid] || 0) + weights[pid];
+        });
+      }
     });
 
-    const maxScore = Math.max(...Object.values(scores), 1);
     return CAREER_PROFILES.map(p => {
       const raw = scores[p.id] || 0;
-      const pct = Math.min(98, Math.max(38, Math.round((raw / maxScore) * 94 + 4)));
+      const denom = Math.max(maxPossible[p.id] || 1, 1);
+      const ratio = raw / denom;
+      const pct = Math.min(99, Math.max(15, Math.round(ratio * 100)));
       return { profile: p, raw, pct };
-    }).sort((a, b) => b.raw - a.raw);
+    }).sort((a, b) => b.pct - a.pct || b.raw - a.raw);
   }
 
   function render(container, onPickProfessions) {

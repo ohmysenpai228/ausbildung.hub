@@ -191,6 +191,13 @@ button, input, select, textarea {
   display: flex;
   align-items: center;
   gap: 11px;
+  cursor: pointer;
+  text-decoration: none;
+  color: inherit;
+}
+
+.brand:hover {
+  text-decoration: none;
 }
 
 @keyframes logoGlow {
