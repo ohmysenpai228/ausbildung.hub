@@ -50,6 +50,9 @@ function Get-MimeType {
         ".json" { "application/json; charset=utf-8" }
         ".svg"  { "image/svg+xml" }
         ".png"  { "image/png" }
+        ".jpg"  { "image/jpeg" }
+        ".jpeg" { "image/jpeg" }
+        ".webp" { "image/webp" }
         ".ico"  { "image/x-icon" }
         default { "application/octet-stream" }
     }
@@ -88,6 +91,10 @@ function Handle-ApiSearch {
     }
     if ($ausbildungsart -and $ausbildungsart -match '^\d+$') {
         $params.Add("ausbildungsart=$ausbildungsart")
+    }
+    $veroeff = $Query["veroeffentlichtseit"]
+    if ($veroeff -and $veroeff -match '^\d+$' -and [int]$veroeff -gt 0) {
+        $params.Add("veroeffentlichtseit=$veroeff")
     }
 
     $url = "https://rest.arbeitsagentur.de/jobboerse/jobsuche-service/pc/v6/jobs?" + ($params -join "&")
@@ -205,6 +212,166 @@ function Handle-ApiArbeitnow {
     } catch {
         Send-Text -Response $Response -Text '{"data":[]}' -StatusCode 200
     }
+}
+
+function Parse-BaFacetsFromRaw {
+    param([string]$RawJson)
+    $max = 0
+    $mMax = [regex]::Match($RawJson, '"maxErgebnisse"\s*:\s*(\d+)')
+    if ($mMax.Success) { $max = [int]$mMax.Groups[1].Value }
+
+    $fields = [System.Collections.Generic.List[object]]::new()
+    $mBf = [regex]::Match($RawJson, '"berufsfeld"\s*:\s*\{\s*"counts"\s*:\s*\{([\s\S]*?)\}\s*,\s*"maxCount"')
+    if ($mBf.Success) {
+        foreach ($pair in [regex]::Matches($mBf.Groups[1].Value, '"([^"]+)"\s*:\s*(\d+)')) {
+            $cnt = [int]$pair.Groups[2].Value
+            if ($cnt -gt 0) {
+                $fields.Add(@{ name = $pair.Groups[1].Value; count = $cnt })
+            }
+        }
+    }
+    $sortedDesc = @($fields | Sort-Object -Property @{Expression={$_.count}; Descending=$true})
+    $sortedAsc = @($fields | Sort-Object -Property @{Expression={$_.count}; Descending=$false})
+    return @{
+        total = $max
+        top   = @($sortedDesc | Select-Object -First 12)
+        least = @($sortedAsc | Select-Object -First 8)
+        allCount = $fields.Count
+    }
+}
+
+function Parse-BaLatestJobsFromRaw {
+    param([string]$RawJson)
+    $jobs = [System.Collections.Generic.List[object]]::new()
+    $mList = [regex]::Match($RawJson, '"ergebnisliste"\s*:\s*\[([\s\S]*?)\]\s*,\s*"(?:maxErgebnisse|page|facetten)')
+    if (-not $mList.Success) { return @() }
+    $blocks = $mList.Groups[1].Value -split '\}\s*,\s*\{\s*"stellenangebotsart"'
+    foreach ($b in ($blocks | Select-Object -First 8)) {
+        $title = [regex]::Match($b, '"stellenangebotsTitel"\s*:\s*"([^"]+)"').Groups[1].Value
+        $firma = [regex]::Match($b, '"firma"\s*:\s*"([^"]+)"').Groups[1].Value
+        $ort   = [regex]::Match($b, '"ort"\s*:\s*"([^"]+)"').Groups[1].Value
+        $pub   = [regex]::Match($b, '"datumErsteVeroeffentlichung"\s*:\s*"([^"]+)"').Groups[1].Value
+        $ref   = [regex]::Match($b, '"referenznummer"\s*:\s*"([^"]+)"').Groups[1].Value
+        $ext   = [regex]::Match($b, '"externeURL"\s*:\s*"([^"]+)"').Groups[1].Value
+        $prof  = [regex]::Match($b, '"hauptberuf"\s*:\s*"([^"]+)"').Groups[1].Value
+        if ($title) {
+            $jobs.Add(@{
+                title = $title; company = $firma; city = $ort; publishedDate = $pub;
+                refnr = $ref; url = $(if ($ext) { $ext } elseif ($ref) { "https://www.arbeitsagentur.de/jobsuche/jobdetail/$ref" } else { "" });
+                profession = $prof
+            })
+        }
+    }
+    return @($jobs)
+}
+
+function Handle-ApiStats {
+    param($Query, $Response)
+    $wo = if ($Query["wo"]) { $Query["wo"].Trim() } else { "" }
+    $umkreis = if ($Query["umkreis"] -and $Query["umkreis"] -match '^\d+$' -and [int]$Query["umkreis"] -gt 0) { $Query["umkreis"] } else { "25" }
+
+    $tasks = @{
+        deAll = Invoke-BaGetAsync -Url "https://rest.arbeitsagentur.de/jobboerse/jobsuche-service/pc/v6/jobs?angebotsart=4&size=1"
+        de1d  = Invoke-BaGetAsync -Url "https://rest.arbeitsagentur.de/jobboerse/jobsuche-service/pc/v6/jobs?angebotsart=4&veroeffentlichtseit=1&size=8"
+        de7d  = Invoke-BaGetAsync -Url "https://rest.arbeitsagentur.de/jobboerse/jobsuche-service/pc/v6/jobs?angebotsart=4&veroeffentlichtseit=7&size=1"
+    }
+    if ($wo.Length -gt 0) {
+        $ew = [Uri]::EscapeDataString($wo)
+        $tasks["cityAll"] = Invoke-BaGetAsync -Url "https://rest.arbeitsagentur.de/jobboerse/jobsuche-service/pc/v6/jobs?angebotsart=4&wo=$ew&umkreis=$umkreis&size=1"
+        $tasks["city1d"]  = Invoke-BaGetAsync -Url "https://rest.arbeitsagentur.de/jobboerse/jobsuche-service/pc/v6/jobs?angebotsart=4&wo=$ew&umkreis=$umkreis&veroeffentlichtseit=1&size=8"
+    }
+
+    try {
+        [System.Threading.Tasks.Task]::WaitAll([System.Threading.Tasks.Task[]]$tasks.Values, 11000) | Out-Null
+    } catch {}
+
+    function Read-TaskStr($t) {
+        if ($t -and $t.Status -eq [System.Threading.Tasks.TaskStatus]::RanToCompletion -and $t.Result.IsSuccessStatusCode) {
+            return $t.Result.Content.ReadAsStringAsync().GetAwaiter().GetResult()
+        }
+        return ""
+    }
+
+    $deAllRaw = Read-TaskStr $tasks["deAll"]
+    $de1dRaw  = Read-TaskStr $tasks["de1d"]
+    $de7dRaw  = Read-TaskStr $tasks["de7d"]
+
+    $deFacets = Parse-BaFacetsFromRaw $deAllRaw
+    $de1dMax = 0; $m1 = [regex]::Match($de1dRaw, '"maxErgebnisse"\s*:\s*(\d+)'); if ($m1.Success) { $de1dMax = [int]$m1.Groups[1].Value }
+    $de7dMax = 0; $m7 = [regex]::Match($de7dRaw, '"maxErgebnisse"\s*:\s*(\d+)'); if ($m7.Success) { $de7dMax = [int]$m7.Groups[1].Value }
+    $latestDe = Parse-BaLatestJobsFromRaw $de1dRaw
+
+    $cityObj = $null
+    if ($wo.Length -gt 0) {
+        $cityAllRaw = Read-TaskStr $tasks["cityAll"]
+        $city1dRaw  = Read-TaskStr $tasks["city1d"]
+        $cityFacets = Parse-BaFacetsFromRaw $cityAllRaw
+        $c1dMax = 0; $mc1 = [regex]::Match($city1dRaw, '"maxErgebnisse"\s*:\s*(\d+)'); if ($mc1.Success) { $c1dMax = [int]$mc1.Groups[1].Value }
+        $cityObj = @{
+            name = $wo
+            total = $cityFacets.total
+            last1d = $c1dMax
+            top = $cityFacets.top
+            least = $cityFacets.least
+            latest = Parse-BaLatestJobsFromRaw $city1dRaw
+        }
+    }
+
+    $payload = @{
+        ok = $true
+        germany = @{
+            total = $deFacets.total
+            last1d = $de1dMax
+            last7d = $de7dMax
+            top = $deFacets.top
+            least = $deFacets.least
+            latest = $latestDe
+        }
+        city = $cityObj
+    } | ConvertTo-Json -Depth 6 -Compress
+
+    Send-Text -Response $Response -Text $payload -StatusCode 200
+}
+
+function Handle-ApiLogo {
+    param($Query, $Response)
+    $hash = if ($Query["hash"]) { $Query["hash"].Trim() } else { "" }
+    $domain = if ($Query["domain"]) { $Query["domain"].Trim().ToLowerInvariant() } else { "" }
+
+    if ($hash.Length -gt 0) {
+        try {
+            $u = "https://rest.arbeitsagentur.de/jobboerse/jobsuche-service/ed/v1/arbeitgeberlogo/$([Uri]::EscapeDataString($hash))"
+            $task = Invoke-BaGetAsync -Url $u
+            $resp = $task.GetAwaiter().GetResult()
+            if ($resp.IsSuccessStatusCode) {
+                $ct = if ($resp.Content.Headers.ContentType) { $resp.Content.Headers.ContentType.MediaType } else { "image/png" }
+                if ($ct -like "image/*") {
+                    $bytes = $resp.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult()
+                    if ($bytes.Length -gt 120) {
+                        Send-Bytes -Response $Response -Bytes $bytes -ContentType $ct -StatusCode 200
+                        return
+                    }
+                }
+            }
+        } catch {}
+    }
+
+    if ($domain -match '^[a-z0-9.\-]+\.[a-z]{2,}$') {
+        try {
+            $favUrl = "https://www.google.com/s2/favicons?domain=$([Uri]::EscapeDataString($domain))&sz=64"
+            $req = New-Object System.Net.Http.HttpRequestMessage([System.Net.Http.HttpMethod]::Get, $favUrl)
+            $resp = $HttpClient.SendAsync($req).GetAwaiter().GetResult()
+            if ($resp.IsSuccessStatusCode) {
+                $bytes = $resp.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult()
+                if ($bytes.Length -gt 200) {
+                    Send-Bytes -Response $Response -Bytes $bytes -ContentType "image/png" -StatusCode 200
+                    return
+                }
+            }
+        } catch {}
+    }
+
+    Send-Text -Response $Response -Text '' -ContentType "text/plain" -StatusCode 404
 }
 
 function Handle-ApiSuggestCity {
@@ -352,6 +519,12 @@ try {
             }
             elseif ($path -eq "/api/suggest-city") {
                 Handle-ApiSuggestCity -Query $utf8Query -Response $res
+            }
+            elseif ($path -eq "/api/stats") {
+                Handle-ApiStats -Query $utf8Query -Response $res
+            }
+            elseif ($path -eq "/api/logo") {
+                Handle-ApiLogo -Query $utf8Query -Response $res
             }
             else {
                 $relPath = if ($path -eq "/" -or $path -eq "") { "index.html" } else { $path.TrimStart('/') }

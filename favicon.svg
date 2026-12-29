@@ -1,19 +1,20 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#1D4ED8"/>
-      <stop offset="58%" stop-color="#1E40AF"/>
-      <stop offset="100%" stop-color="#0F766E"/>
+      <stop offset="0%" stop-color="#A855F7"/>
+      <stop offset="55%" stop-color="#C084FC"/>
+      <stop offset="100%" stop-color="#F4A5D8"/>
     </linearGradient>
-    <linearGradient id="accent" x1="16" y1="14" x2="48" y2="50" gradientUnits="userSpaceOnUse">
+    <linearGradient id="cap" x1="12" y1="14" x2="52" y2="48" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#FFFFFF"/>
-      <stop offset="100%" stop-color="#CCFBF1"/>
+      <stop offset="100%" stop-color="#FDF2F8"/>
     </linearGradient>
   </defs>
   <rect width="64" height="64" rx="16" fill="url(#bg)"/>
-  <rect x="1.5" y="1.5" width="61" height="61" rx="14.5" stroke="rgba(255,255,255,0.2)" stroke-width="1.5"/>
-  <path d="M32 13L53 23.5L32 34L11 23.5L32 13Z" fill="url(#accent)"/>
-  <path d="M18 30.5V41.5C18 45.2 24.3 49 32 49C39.7 49 46 45.2 46 41.5V30.5L32 37.5L18 30.5Z" fill="#FFFFFF" fill-opacity="0.92"/>
-  <path d="M51 25V39" stroke="#5EEAD4" stroke-width="3.2" stroke-linecap="round"/>
-  <circle cx="51" cy="41.5" r="3.2" fill="#5EEAD4"/>
+  <rect x="1.5" y="1.5" width="61" height="61" rx="14.5" stroke="rgba(255,255,255,0.32)" stroke-width="1.5"/>
+  <path d="M32 14L53 24.5L32 35L11 24.5L32 14Z" fill="url(#cap)"/>
+  <path d="M18.5 31.5V41.5C18.5 45.2 24.5 49 32 49C39.5 49 45.5 45.2 45.5 41.5V31.5L32 38.2L18.5 31.5Z" fill="#FFFFFF" fill-opacity="0.93"/>
+  <path d="M50.5 26V39.5" stroke="#FEF08A" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="50.5" cy="42" r="3" fill="#FEF08A"/>
+  <path d="M13 13L14.3 16.2L17.5 17.5L14.3 18.8L13 22L11.7 18.8L8.5 17.5L11.7 16.2L13 13Z" fill="#FEF08A"/>
 </svg>

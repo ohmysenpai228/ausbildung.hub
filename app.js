@@ -2,6 +2,7 @@
   const STORAGE_SAVED = 'ausbildunghub_saved_v1';
   const STORAGE_APPLIED = 'ausbildunghub_applied_v1';
   const STORAGE_THEME = 'ausbildunghub_theme_v1';
+  const STORAGE_LAST_SEARCH = 'ausbildunghub_last_search_v1';
   const API_BASE = String(window.API_BASE || '').replace(/\/+$/, '');
   const apiUrl = path => `${API_BASE}${path}`;
   let arbeitnowBrowserCache = null;
@@ -11,9 +12,11 @@
 
   const state = {
     mode: 'checking',
+    activeTab: 'search',
+    selectedProfessions: [],
     was: '',
-    wo: 'Berlin',
-    radius: '25',
+    wo: '',
+    radius: '0',
     page: 1,
     pageSize: 20,
     totalUpstream: 0,
@@ -53,8 +56,21 @@
     savedBtnLabel: document.getElementById('savedBtnLabel'),
     savedCountBadge: document.getElementById('savedCountBadge'),
     exportCsvBtn: document.getElementById('exportCsvBtn'),
+    mainTabs: document.getElementById('mainTabs'),
+    tabSearchBtn: document.getElementById('tabSearchBtn'),
+    tabStatsBtn: document.getElementById('tabStatsBtn'),
+    tabAnschreibenBtn: document.getElementById('tabAnschreibenBtn'),
+    tabTestsBtn: document.getElementById('tabTestsBtn'),
+    viewSearch: document.getElementById('viewSearch'),
+    viewStats: document.getElementById('viewStats'),
+    viewAnschreiben: document.getElementById('viewAnschreiben'),
+    viewTests: document.getElementById('viewTests'),
+    statsContainer: document.getElementById('statsContainer'),
+    anschreibenContainer: document.getElementById('anschreibenContainer'),
+    testsContainer: document.getElementById('testsContainer'),
     heroTitle: document.getElementById('heroTitle'),
     heroLead: document.getElementById('heroLead'),
+    heroMascotStage: document.getElementById('heroMascotStage'),
     searchForm: document.getElementById('searchForm'),
     wasInput: document.getElementById('wasInput'),
     wasClearBtn: document.getElementById('wasClearBtn'),
@@ -64,6 +80,7 @@
     woDropdown: document.getElementById('woDropdown'),
     radiusSelect: document.getElementById('radiusSelect'),
     searchBtn: document.getElementById('searchBtn'),
+    selectedProfsBar: document.getElementById('selectedProfsBar'),
     professionChips: document.getElementById('professionChips'),
     portalsTitle: document.getElementById('portalsTitle'),
     portalsHint: document.getElementById('portalsHint'),
@@ -103,6 +120,7 @@
     pageIndicator: document.getElementById('pageIndicator'),
     footerAuthorText: document.getElementById('footerAuthorText'),
     footerDataText: document.getElementById('footerDataText'),
+    footerDisclaimer: document.getElementById('footerDisclaimer'),
     detailModal: document.getElementById('detailModal'),
     detailModalTitle: document.getElementById('detailModalTitle'),
     detailModalSub: document.getElementById('detailModalSub'),
@@ -142,6 +160,48 @@
   function saveStorage(key, obj) {
     try {
       localStorage.setItem(key, JSON.stringify(obj));
+    } catch (e) {}
+  }
+
+  function restoreLastSearch() {
+    try {
+      const raw = localStorage.getItem(STORAGE_LAST_SEARCH);
+      if (!raw) return false;
+      const saved = JSON.parse(raw);
+      if (!saved || typeof saved !== 'object') return false;
+      const profs = Array.isArray(saved.professions) ? saved.professions.filter(Boolean).slice(0, 5) : [];
+      const wo = typeof saved.wo === 'string' ? saved.wo.trim() : '';
+      const radius = typeof saved.radius === 'string' ? saved.radius : (wo ? '25' : '0');
+      const wasText = typeof saved.wasText === 'string' ? saved.wasText.trim() : '';
+      if (profs.length === 0 && !wo && !wasText) return false;
+
+      state.selectedProfessions = profs;
+      state.was = wasText;
+      state.wo = wo;
+      state.radius = wo ? (radius === '0' ? '25' : radius) : '0';
+
+      el.wasInput.value = wasText;
+      el.woInput.value = wo;
+      el.radiusSelect.value = state.radius;
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function persistLastSearch() {
+    try {
+      const payload = {
+        professions: state.selectedProfessions.slice(0, 5),
+        wasText: (el.wasInput.value || '').trim(),
+        wo: (el.woInput.value || '').trim(),
+        radius: el.radiusSelect.value
+      };
+      if (payload.professions.length === 0 && !payload.wasText && !payload.wo) {
+        localStorage.removeItem(STORAGE_LAST_SEARCH);
+      } else {
+        localStorage.setItem(STORAGE_LAST_SEARCH, JSON.stringify(payload));
+      }
     } catch (e) {}
   }
 
@@ -191,8 +251,9 @@
     return { text: dateStr, isFresh: false, rawDate: dateStr };
   }
 
-  function copyToClipboard(text, message) {
+  function copyToClipboard(text, message, evt) {
     if (!text) return;
+    if (window.AusbildungFX && evt) window.AusbildungFX.launchCopyPop(evt);
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).then(() => showToast(message || t('toastCopied'))).catch(() => fallbackCopy(text, message));
     } else {
@@ -212,16 +273,169 @@
     showToast(message || t('toastCopied'));
   }
 
+  function getActiveProfessionsList() {
+    const list = state.selectedProfessions.slice();
+    const typed = (el.wasInput.value || '').trim();
+    if (typed) {
+      typed.split(',').map(s => s.trim()).filter(Boolean).forEach(p => {
+        if (!list.some(x => x.toLowerCase() === p.toLowerCase())) {
+          list.push(p);
+        }
+      });
+    }
+    return list.slice(0, 5);
+  }
+
+  function addProfessionTag(query) {
+    const q = String(query || '').trim();
+    if (!q) return;
+    if (state.selectedProfessions.some(x => x.toLowerCase() === q.toLowerCase())) return;
+    if (state.selectedProfessions.length >= 5) {
+      showToast(t('multiProfHint'));
+      return;
+    }
+    state.selectedProfessions.push(q);
+    el.wasInput.value = '';
+    if (wasAutocomplete) wasAutocomplete.updateClearBtn();
+    renderSelectedProfessions();
+    updateActiveProfessionChip();
+    persistLastSearch();
+    state.showingSavedOnly = false;
+    state.page = 1;
+    renderPortalsHub();
+    runSearch();
+  }
+
+  function toggleProfessionTag(query) {
+    const q = String(query || '').trim();
+    const idx = state.selectedProfessions.findIndex(x => x.toLowerCase() === q.toLowerCase());
+    if (idx >= 0) {
+      state.selectedProfessions.splice(idx, 1);
+      renderSelectedProfessions();
+      updateActiveProfessionChip();
+      persistLastSearch();
+      state.page = 1;
+      renderPortalsHub();
+      runSearch();
+    } else {
+      addProfessionTag(q);
+    }
+  }
+
+  function clearAllSearch() {
+    state.selectedProfessions = [];
+    state.was = '';
+    state.wo = '';
+    state.radius = '0';
+    el.wasInput.value = '';
+    el.woInput.value = '';
+    el.radiusSelect.value = '0';
+    if (wasAutocomplete) wasAutocomplete.updateClearBtn();
+    if (woAutocomplete) woAutocomplete.updateClearBtn();
+    persistLastSearch();
+    renderSelectedProfessions();
+    updateActiveProfessionChip();
+    renderPortalsHub();
+    if (window.AusbildungStats) window.AusbildungStats.invalidate();
+    state.page = 1;
+    runSearch();
+  }
+
+  function renderSelectedProfessions() {
+    const hasSearch = state.selectedProfessions.length > 0 || (el.woInput.value || '').trim().length > 0 || (el.wasInput.value || '').trim().length > 0;
+    if (state.selectedProfessions.length === 0 && !hasSearch) {
+      el.selectedProfsBar.style.display = 'none';
+      el.selectedProfsBar.innerHTML = '';
+      return;
+    }
+    el.selectedProfsBar.style.display = 'flex';
+    const tagsHtml = state.selectedProfessions.map((p, idx) => `
+      <span class="prof-tag">
+        <span>${escapeHtml(p)}</span>
+        <button type="button" data-rm-prof="${idx}" aria-label="Remove">✕</button>
+      </span>
+    `).join('');
+    const clearHtml = hasSearch
+      ? `<button type="button" class="btn btn-xs btn-ghost" id="clearLastSearchBtn">${escapeHtml(t('clearSearchBtn'))}</button>`
+      : '';
+    el.selectedProfsBar.innerHTML = tagsHtml + clearHtml;
+
+    el.selectedProfsBar.querySelectorAll('[data-rm-prof]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.dataset.rmProf);
+        state.selectedProfessions.splice(idx, 1);
+        renderSelectedProfessions();
+        updateActiveProfessionChip();
+        persistLastSearch();
+        state.page = 1;
+        renderPortalsHub();
+        runSearch();
+      });
+    });
+
+    const clearBtn = document.getElementById('clearLastSearchBtn');
+    if (clearBtn) clearBtn.addEventListener('click', clearAllSearch);
+  }
+
+  function switchTab(tabName) {
+    state.activeTab = tabName;
+    el.mainTabs.querySelectorAll('.main-tab').forEach(btn => {
+      const isAct = btn.dataset.tab === tabName;
+      btn.classList.toggle('active', isAct);
+      btn.setAttribute('aria-selected', isAct ? 'true' : 'false');
+    });
+    el.viewSearch.classList.toggle('active', tabName === 'search');
+    el.viewStats.classList.toggle('active', tabName === 'stats');
+    el.viewAnschreiben.classList.toggle('active', tabName === 'anschreiben');
+    el.viewTests.classList.toggle('active', tabName === 'tests');
+
+    if (tabName === 'stats' && window.AusbildungStats) {
+      window.AusbildungStats.loadAndRender(el.statsContainer, {
+        wo: (el.woInput.value || '').trim(),
+        radius: el.radiusSelect.value,
+        mode: state.mode,
+        apiUrl,
+        onQuickSearch: query => {
+          switchTab('search');
+          state.selectedProfessions = [query];
+          el.wasInput.value = '';
+          renderSelectedProfessions();
+          updateActiveProfessionChip();
+          persistLastSearch();
+          state.page = 1;
+          runSearch();
+        }
+      });
+    } else if (tabName === 'anschreiben' && window.AusbildungAnschreiben) {
+      window.AusbildungAnschreiben.render(el.anschreibenContainer, msg => showToast(msg));
+    } else if (tabName === 'tests' && window.AusbildungTests) {
+      window.AusbildungTests.render(el.testsContainer, profList => {
+        switchTab('search');
+        state.selectedProfessions = (profList || []).slice(0, 5);
+        el.wasInput.value = '';
+        renderSelectedProfessions();
+        updateActiveProfessionChip();
+        persistLastSearch();
+        state.page = 1;
+        runSearch();
+      });
+    }
+  }
+
   function applyStaticTranslations() {
     document.title = t('pageTitle');
     el.brandSub.textContent = t('brandSub');
     el.savedBtnLabel.textContent = t('savedBtn');
     el.exportCsvBtn.textContent = t('exportCsvBtn');
+    el.tabSearchBtn.textContent = t('tabSearch');
+    el.tabStatsBtn.textContent = t('tabStats');
+    el.tabAnschreibenBtn.textContent = t('tabAnschreiben');
+    el.tabTestsBtn.textContent = t('tabTests');
     el.heroTitle.textContent = t('heroTitle');
     el.heroLead.innerHTML = t('heroLead');
     el.wasInput.placeholder = t('wasPlaceholder');
     el.woInput.placeholder = t('woPlaceholder');
-    el.searchBtn.textContent = t('searchBtn');
+    el.searchBtn.textContent = `🔍 ${t('searchBtn')}`;
     el.portalsTitle.textContent = t('portalsTitle');
     el.portalsHint.textContent = t('portalsHint');
     el.onlyEmailLabel.textContent = t('onlyEmail');
@@ -234,6 +448,7 @@
     el.nextPageBtn.textContent = t('nextPage');
     el.footerAuthorText.innerHTML = t('footerAuthor');
     el.footerDataText.textContent = t('footerData');
+    if (el.footerDisclaimer) el.footerDisclaimer.textContent = t('footerDisclaimer');
     el.emailModalTitle.textContent = t('emailModalTitle');
     el.emailSubjectLabel.textContent = t('emailSubjectLabel');
     el.emailBodyLabel.textContent = t('emailBodyLabel');
@@ -244,6 +459,18 @@
     el.mapLegendEmail.textContent = t('mapLegendEmail');
     el.mapLegendSite.textContent = t('mapLegendSite');
     if (el.mapLegendOutdated) el.mapLegendOutdated.textContent = t('mapLegendOutdated');
+
+    const radOpts = el.radiusSelect.options;
+    const radLabels = { '0': t('radiusAll'), '10': t('radius10'), '25': t('radius25'), '50': t('radius50'), '100': t('radius100') };
+    for (let i = 0; i < radOpts.length; i++) {
+      if (radLabels[radOpts[i].value]) radOpts[i].textContent = radLabels[radOpts[i].value];
+    }
+
+    const sortOpts = el.sortSelect.options;
+    const sortLabels = { email_first: t('sortEmailFirst'), newest: t('sortNewest'), salary_desc: t('sortSalaryDesc') };
+    for (let i = 0; i < sortOpts.length; i++) {
+      if (sortLabels[sortOpts[i].value]) sortOpts[i].textContent = sortLabels[sortOpts[i].value];
+    }
 
     const deLabels = { any: t('filterGermanAny'), b1: t('filterGermanB1'), b2: t('filterGermanB2'), c1: t('filterGermanC1'), none: t('filterGermanNone') };
     for (let i = 0; i < el.germanFilterSelect.options.length; i++) {
@@ -270,18 +497,6 @@
       if (scLabels[o.value]) o.textContent = scLabels[o.value];
     }
 
-    const radOpts = el.radiusSelect.options;
-    const radLabels = { '25': t('radius25'), '10': t('radius10'), '50': t('radius50'), '100': t('radius100'), '0': t('radiusAll') };
-    for (let i = 0; i < radOpts.length; i++) {
-      if (radLabels[radOpts[i].value]) radOpts[i].textContent = radLabels[radOpts[i].value];
-    }
-
-    const sortOpts = el.sortSelect.options;
-    const sortLabels = { email_first: t('sortEmailFirst'), newest: t('sortNewest'), salary_desc: t('sortSalaryDesc') };
-    for (let i = 0; i < sortOpts.length; i++) {
-      if (sortLabels[sortOpts[i].value]) sortOpts[i].textContent = sortLabels[sortOpts[i].value];
-    }
-
     const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
     el.themeToggleBtn.textContent = isDark ? t('themeLight') : t('themeDark');
 
@@ -290,8 +505,43 @@
     });
 
     updateModeLabel();
+    renderSelectedProfessions();
     renderProfessionChips();
     renderPortalsHub();
+
+    if (state.activeTab === 'stats' && window.AusbildungStats) {
+      window.AusbildungStats.loadAndRender(el.statsContainer, {
+        wo: (el.woInput.value || '').trim(),
+        radius: el.radiusSelect.value,
+        mode: state.mode,
+        apiUrl,
+        onQuickSearch: q => {
+          switchTab('search');
+          state.selectedProfessions = [q];
+          el.wasInput.value = '';
+          renderSelectedProfessions();
+          updateActiveProfessionChip();
+          persistLastSearch();
+          state.page = 1;
+          runSearch();
+        }
+      });
+    }
+    if (state.activeTab === 'anschreiben' && window.AusbildungAnschreiben) {
+      window.AusbildungAnschreiben.render(el.anschreibenContainer, msg => showToast(msg));
+    }
+    if (state.activeTab === 'tests' && window.AusbildungTests) {
+      window.AusbildungTests.render(el.testsContainer, profList => {
+        switchTab('search');
+        state.selectedProfessions = (profList || []).slice(0, 5);
+        el.wasInput.value = '';
+        renderSelectedProfessions();
+        updateActiveProfessionChip();
+        persistLastSearch();
+        state.page = 1;
+        runSearch();
+      });
+    }
   }
 
   function renderProfessionChips() {
@@ -299,27 +549,28 @@
     el.professionChips.innerHTML = `<span class="quick-label">${escapeHtml(t('popularLabel'))}</span>`;
     const frag = document.createDocumentFragment();
     chips.forEach(item => {
+      const isSelected = state.selectedProfessions.some(p => p.toLowerCase() === item.query.toLowerCase());
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'chip' + (item.query.toLowerCase() === (el.wasInput.value || '').trim().toLowerCase() ? ' active' : '');
+      btn.className = 'chip' + (isSelected ? ' active' : '');
       btn.textContent = item.label;
       btn.dataset.query = item.query;
-      btn.addEventListener('click', () => {
-        state.was = item.query;
-        el.wasInput.value = item.query;
-        if (wasAutocomplete) wasAutocomplete.updateClearBtn();
-        state.showingSavedOnly = false;
-        state.page = 1;
-        updateActiveProfessionChip();
-        renderPortalsHub();
-        runSearch();
-      });
+      btn.addEventListener('click', () => toggleProfessionTag(item.query));
       frag.appendChild(btn);
     });
     el.professionChips.appendChild(frag);
   }
 
+  function updateActiveProfessionChip() {
+    el.professionChips.querySelectorAll('.chip').forEach(btn => {
+      const q = (btn.dataset.query || '').toLowerCase();
+      const active = state.selectedProfessions.some(p => p.toLowerCase() === q);
+      btn.classList.toggle('active', active);
+    });
+  }
+
   function initControls() {
+    restoreLastSearch();
     applyStaticTranslations();
     initAutocompletes();
     updateSavedCounter();
@@ -333,7 +584,7 @@
       input: el.wasInput,
       dropdown: el.wasDropdown,
       clearBtn: el.wasClearBtn,
-      headerText: q => q.trim() ? t('acProfHeader') : t('acProfEmptyHeader'),
+      headerText: q => q.trim() ? t('acProfHeader') : `${t('acProfEmptyHeader')} · ${t('multiProfHint')}`,
       getItems: q => S.filterProfessions(q),
       renderItem: (item, q) => `
         <div class="ac-item-text">
@@ -343,13 +594,7 @@
         <span class="ac-tag">${S.escapeHtml(item.cat)}</span>
       `,
       onSelect: item => {
-        el.wasInput.value = item.query;
-        state.was = item.query;
-        state.showingSavedOnly = false;
-        state.page = 1;
-        updateActiveProfessionChip();
-        renderPortalsHub();
-        runSearch();
+        addProfessionTag(item.query);
       }
     });
 
@@ -404,27 +649,26 @@
           if (el.radiusSelect.value === '0') el.radiusSelect.value = '25';
         }
         state.wo = el.woInput.value;
+        state.radius = el.radiusSelect.value;
         state.showingSavedOnly = false;
         state.page = 1;
+        if (window.AusbildungStats) window.AusbildungStats.invalidate();
+        persistLastSearch();
+        renderSelectedProfessions();
         renderPortalsHub();
         runSearch();
       }
     });
   }
 
-  function updateActiveProfessionChip() {
-    const val = (el.wasInput.value || '').trim().toLowerCase();
-    el.professionChips.querySelectorAll('.chip').forEach(btn => {
-      btn.classList.toggle('active', (btn.dataset.query || '').toLowerCase() === val);
-    });
-  }
-
   function renderPortalsHub() {
-    const was = (el.wasInput.value || '').trim();
+    const profs = getActiveProfessionsList();
+    const was = profs.join(' ');
     const wo = (el.woInput.value || '').trim();
     const inFeedLabel = t('portalInFeed');
     el.portalsGrid.innerHTML = window.AUSBILDUNG_PORTALS.map(p => {
       const href = p.buildUrl(was, wo);
+      const logoSrc = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(p.domain)}&sz=32`;
       const modeBadge = p.mode === 'live'
         ? '<span class="portal-mode live">LIVE</span>'
         : p.mode === 'aggregated'
@@ -432,7 +676,8 @@
           : '';
       return `
         <a class="portal-pill" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(p.note)}">
-          <span class="portal-dot" style="background:${p.badgeColor}"></span>
+          <img class="portal-logo" src="${escapeHtml(logoSrc)}" alt="" width="17" height="17" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-block'" />
+          <span class="portal-dot" style="background:${p.badgeColor};display:none"></span>
           <span>${escapeHtml(p.name)}</span>
           ${modeBadge}
         </a>
@@ -490,6 +735,22 @@
     return { lat: null, lng: null };
   }
 
+  function getLogoUrl(v) {
+    const c = v.contact || {};
+    const ci = c.companyInfo || {};
+    let domain = '';
+    if (ci.website) {
+      try { domain = new URL(ci.website).hostname.replace(/^www\./, ''); } catch (e) {}
+    }
+    if (!domain) return null;
+    if (state.mode === 'live') {
+      const qs = new URLSearchParams({ domain });
+      if (v.employerHash) qs.set('hash', v.employerHash);
+      return apiUrl(`/api/logo?${qs.toString()}`);
+    }
+    return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=64`;
+  }
+
   function normalizeBaJob(raw) {
     const firstLoc = raw.stellenlokationen && raw.stellenlokationen[0];
     const loc = (firstLoc && firstLoc.adresse) || {};
@@ -505,6 +766,7 @@
       id: 'ba_' + refnr,
       origin: 'ba',
       refnr,
+      employerHash: raw.arbeitgeberKundennummerHash || '',
       isDualesStudium: window.AusbildungExtractor.detectDualesStudium(raw, raw.stellenangebotsTitel),
       title: raw.stellenangebotsTitel || raw.hauptberuf || 'Ausbildung',
       profession: raw.hauptberuf || '',
@@ -535,6 +797,9 @@
         phone: null,
         deadline: null,
         germanLevel: null,
+        germanCode: null,
+        englishRequired: false,
+        englishLabel: null,
         degreeCode: null,
         benefitTokens: [],
         companyInfo: window.AusbildungExtractor.extractCompanyInfo('', raw, { company }, []),
@@ -567,6 +832,7 @@
       id: 'an_' + (raw.slug || Math.random().toString(36).slice(2)),
       origin: 'arbeitnow',
       refnr: raw.slug || '',
+      employerHash: '',
       isDualesStudium: window.AusbildungExtractor.detectDualesStudium(null, raw.title),
       title: raw.title || 'Ausbildung',
       profession: (raw.tags && raw.tags.join(', ')) || 'Ausbildung',
@@ -594,16 +860,18 @@
 
   async function runSearch() {
     const token = ++state.searchToken;
+    const profQueries = getActiveProfessionsList();
     state.was = (el.wasInput.value || '').trim();
     state.wo = (el.woInput.value || '').trim();
-    state.radius = el.radiusSelect.value;
+    state.radius = state.wo ? (el.radiusSelect.value === '0' ? '25' : el.radiusSelect.value) : '0';
     state.isLoading = true;
     state.activeSource = 'all';
+    nudgeMascotState('search', 3800);
     renderPortalsHub();
     renderLoadingState();
 
     if (state.mode !== 'live') {
-      const q = state.was.toLowerCase();
+      const queriesLower = profQueries.map(p => p.toLowerCase());
       const cityQ = state.wo.toLowerCase();
       let liveStaticItems = [];
 
@@ -621,11 +889,11 @@
               .filter(j => {
                 const blob = `${j.title || ''} ${(j.tags || []).join(' ')} ${j.description || ''}`.toLowerCase();
                 if (!/(ausbildung|azubi|auszubildend|duales studium)/i.test(blob)) return false;
-                if (q && !blob.includes(q)) return false;
+                if (queriesLower.length > 0 && !queriesLower.some(q => blob.includes(q))) return false;
                 if (cityQ && !String(j.location || '').toLowerCase().includes(cityQ)) return false;
                 return true;
               })
-              .slice(0, 20)
+              .slice(0, state.pageSize)
               .map(normalizeArbeitnowJob);
           }
         } catch (e) {}
@@ -634,10 +902,11 @@
       if (token !== state.searchToken) return;
 
       let fallbackItems = window.FALLBACK_VACANCIES.map(v => JSON.parse(JSON.stringify(v)));
-      if (q) {
-        const filtered = fallbackItems.filter(v =>
-          `${v.title} ${v.profession} ${v.company} ${v.contact.shortSummary || ''}`.toLowerCase().includes(q)
-        );
+      if (queriesLower.length > 0) {
+        const filtered = fallbackItems.filter(v => {
+          const blob = `${v.title} ${v.profession} ${v.company} ${v.contact.shortSummary || ''}`.toLowerCase();
+          return queriesLower.some(q => blob.includes(q));
+        });
         if (filtered.length > 0) fallbackItems = filtered;
       }
       if (cityQ) {
@@ -654,52 +923,67 @@
     }
 
     try {
-      const baParams = new URLSearchParams({
-        page: String(state.page),
-        size: String(state.pageSize)
+      const queriesToRun = profQueries.length > 0 ? profQueries : [''];
+      const perQuerySize = Math.max(8, Math.ceil(state.pageSize / queriesToRun.length));
+
+      const baPromises = queriesToRun.map(qStr => {
+        const p = new URLSearchParams({
+          page: String(state.page),
+          size: String(Math.min(100, perQuerySize))
+        });
+        if (qStr) p.set('was', qStr);
+        if (state.wo) {
+          p.set('wo', state.wo);
+          if (state.radius && state.radius !== '0') p.set('umkreis', state.radius);
+        }
+        return fetch(apiUrl(`/api/search?${p.toString()}`)).then(r => (r.ok ? r.json() : null)).catch(() => null);
       });
-      if (state.was) baParams.set('was', state.was);
-      if (state.wo) {
-        baParams.set('wo', state.wo);
-        if (state.radius && state.radius !== '0') baParams.set('umkreis', state.radius);
-      }
 
-      const [baRes, anRes] = await Promise.all([
-        fetch(apiUrl(`/api/search?${baParams.toString()}`)),
-        state.page === 1 ? fetch(apiUrl('/api/arbeitnow')).catch(() => null) : Promise.resolve(null)
-      ]);
+      const anPromise = state.page === 1
+        ? fetch(apiUrl('/api/arbeitnow')).then(r => (r.ok ? r.json() : null)).catch(() => null)
+        : Promise.resolve(null);
 
+      const [baResults, anData] = await Promise.all([Promise.all(baPromises), anPromise]);
       if (token !== state.searchToken) return;
 
+      const seenIds = new Set();
       let combined = [];
       let totalCount = 0;
 
-      if (baRes && baRes.ok) {
-        const baData = await baRes.json();
-        totalCount = baData.maxErgebnisse || (baData.ergebnisliste ? baData.ergebnisliste.length : 0);
+      for (const baData of baResults) {
+        if (!baData) continue;
+        totalCount += baData.maxErgebnisse || (baData.ergebnisliste ? baData.ergebnisliste.length : 0);
         const list = baData.ergebnisliste || [];
-        combined = combined.concat(list.map(normalizeBaJob));
+        for (const raw of list) {
+          const norm = normalizeBaJob(raw);
+          if (!seenIds.has(norm.id)) {
+            seenIds.add(norm.id);
+            combined.push(norm);
+          }
+        }
       }
 
-      if (anRes && anRes.ok) {
-        try {
-          const anData = await anRes.json();
-          const rawList = anData.data || [];
-          const qLower = state.was.toLowerCase();
-          const cityLower = state.wo.toLowerCase();
-          const matchedAn = rawList.filter(j => {
-            const blob = `${j.title || ''} ${(j.tags || []).join(' ')} ${j.description || ''}`.toLowerCase();
-            if (!/(ausbildung|azubi|auszubildend|duales studium)/i.test(blob)) return false;
-            if (qLower && !blob.includes(qLower)) return false;
-            if (cityLower && !(String(j.location || '').toLowerCase().includes(cityLower))) return false;
-            return true;
-          }).slice(0, 6);
-          combined = combined.concat(matchedAn.map(normalizeArbeitnowJob));
-          totalCount += matchedAn.length;
-        } catch (e) {}
+      if (anData && Array.isArray(anData.data)) {
+        const queriesLower = profQueries.map(p => p.toLowerCase());
+        const cityLower = state.wo.toLowerCase();
+        const matchedAn = anData.data.filter(j => {
+          const blob = `${j.title || ''} ${(j.tags || []).join(' ')} ${j.description || ''}`.toLowerCase();
+          if (!/(ausbildung|azubi|auszubildend|duales studium)/i.test(blob)) return false;
+          if (queriesLower.length > 0 && !queriesLower.some(q => blob.includes(q))) return false;
+          if (cityLower && !String(j.location || '').toLowerCase().includes(cityLower)) return false;
+          return true;
+        }).slice(0, 6);
+        for (const rawAn of matchedAn) {
+          const normAn = normalizeArbeitnowJob(rawAn);
+          if (!seenIds.has(normAn.id)) {
+            seenIds.add(normAn.id);
+            combined.push(normAn);
+          }
+        }
+        totalCount += matchedAn.length;
       }
 
-      state.vacancies = combined;
+      state.vacancies = combined.slice(0, state.pageSize + 6);
       state.totalUpstream = totalCount;
       state.isLoading = false;
       renderAll();
@@ -978,13 +1262,13 @@
       if (detailBtn) detailBtn.addEventListener('click', () => openDetailModal(v));
 
       const saveBtn = card.querySelector('.js-save-btn');
-      if (saveBtn) saveBtn.addEventListener('click', () => toggleSaved(v));
+      if (saveBtn) saveBtn.addEventListener('click', e => toggleSaved(v, e));
 
       const appliedBtn = card.querySelector('.js-applied-btn');
-      if (appliedBtn) appliedBtn.addEventListener('click', () => toggleApplied(v));
+      if (appliedBtn) appliedBtn.addEventListener('click', e => toggleApplied(v, e));
 
       const copyBtn = card.querySelector('.js-copy-email');
-      if (copyBtn) copyBtn.addEventListener('click', () => copyToClipboard(v.contact.primaryEmail, t('toastEmailCopied', { email: v.contact.primaryEmail })));
+      if (copyBtn) copyBtn.addEventListener('click', e => copyToClipboard(v.contact.primaryEmail, t('toastEmailCopied', { email: v.contact.primaryEmail }), e));
 
       const writeBtn = card.querySelector('.js-write-email');
       if (writeBtn) writeBtn.addEventListener('click', () => openEmailModal(v));
@@ -1029,7 +1313,8 @@
     const locParts = [v.plz, v.city].filter(Boolean).join(' ');
     const fullCompanyLoc = [locParts, v.street].filter(Boolean).join(', ');
     const isEnriching = v.detailsLoading || (!v.detailsLoaded && v.origin === 'ba');
-    const delayMs = Math.min((idx || 0) * 28, 320);
+    const delayMs = Math.min((idx || 0) * 26, 300);
+    const logoUrl = getLogoUrl(v);
 
     let emailContentHtml = '';
     if (isEnriching) {
@@ -1066,7 +1351,7 @@
           <div class="card-title-wrap">
             <div class="card-badges">
               <span class="source-badge">
-                <span class="portal-dot" style="background:${v.source ? v.source.color : '#1D4ED8'}"></span>
+                <span class="portal-dot" style="background:${v.source ? v.source.color : '#A855F7'}"></span>
                 ${escapeHtml(v.source ? v.source.name : 'Arbeitsagentur')}
               </span>
               ${v.isDualesStudium ? `<span class="duales-badge">${escapeHtml(t('badgeDuales'))}</span>` : ''}
@@ -1074,7 +1359,10 @@
               ${startText ? `<span class="source-badge">📅 ${escapeHtml(t('badgeStart'))}: ${escapeHtml(startText)}</span>` : ''}
               ${isApplied ? `<span class="applied-badge">${escapeHtml(t('badgeApplied'))}</span>` : ''}
             </div>
-            <h3 class="card-title">${escapeHtml(v.title)}</h3>
+            <div class="card-title-row">
+              ${logoUrl ? `<img class="company-logo" src="${escapeHtml(logoUrl)}" alt="" loading="lazy" onerror="this.remove()" />` : ''}
+              <h3 class="card-title">${escapeHtml(v.title)}</h3>
+            </div>
           </div>
           <div class="card-actions-top">
             <button type="button" class="icon-btn js-save-btn ${isSaved ? 'saved' : ''}">${isSaved ? '★' : '☆'}</button>
@@ -1147,19 +1435,20 @@
     el.pageIndicator.textContent = t('pageOf', { page: state.page, max: I ? I.formatNumber(maxPages) : maxPages });
   }
 
-  function toggleSaved(v) {
+  function toggleSaved(v, evt) {
     if (state.savedMap[v.id]) {
       delete state.savedMap[v.id];
       showToast(t('toastRemoved'));
     } else {
       state.savedMap[v.id] = JSON.parse(JSON.stringify(v));
+      if (window.AusbildungFX) window.AusbildungFX.launchSparkles(evt);
       showToast(t('toastSaved'));
     }
     saveStorage(STORAGE_SAVED, state.savedMap);
     renderAll();
   }
 
-  function toggleApplied(v) {
+  function toggleApplied(v, evt) {
     if (state.appliedMap[v.id]) {
       delete state.appliedMap[v.id];
       showToast(t('toastUnapplied'));
@@ -1169,6 +1458,7 @@
         state.savedMap[v.id] = JSON.parse(JSON.stringify(v));
         saveStorage(STORAGE_SAVED, state.savedMap);
       }
+      if (window.AusbildungFX) window.AusbildungFX.launchConfetti(evt);
       showToast(t('toastApplied'));
     }
     saveStorage(STORAGE_APPLIED, state.appliedMap);
@@ -1207,6 +1497,7 @@
     const ci = c.companyInfo || window.AusbildungExtractor.extractCompanyInfo(c.fullDescription || '', null, v, c.emails || []);
     const typeLabel = window.AusbildungExtractor.getLocalizedCompanyType(ci.typeKey);
     const degLabel = window.AusbildungExtractor.getLocalizedDegree(c.degreeCode);
+    const logoUrl = getLogoUrl(v);
     const salaryLines = [
       v.salary1 ? `${t('yearLabel', { n: 1 })}: ${formatMoney(v.salary1)}` : null,
       v.salary2 ? `${t('yearLabel', { n: 2 })}: ${formatMoney(v.salary2)}` : null,
@@ -1224,7 +1515,10 @@
       <div class="contact-box ${c.primaryEmail ? 'has-email' : ''}">
         <div class="contact-row">
           <span class="contact-label">${escapeHtml(t('lblFirm'))}</span>
-          <span class="contact-value">${escapeHtml(v.company)}</span>
+          <span class="contact-value" style="display:flex;align-items:center;gap:8px;">
+            ${logoUrl ? `<img class="company-logo" src="${escapeHtml(logoUrl)}" alt="" onerror="this.remove()" />` : ''}
+            <span>${escapeHtml(v.company)}</span>
+          </span>
         </div>
         <div class="contact-row">
           <span class="contact-label">${escapeHtml(t('lblAddress'))}</span>
@@ -1316,7 +1610,7 @@
 
     const copyAddr = document.getElementById('modalCopyAddrBtn');
     if (copyAddr) {
-      copyAddr.addEventListener('click', () => copyToClipboard(tpl.to, t('toastEmailCopied', { email: tpl.to })));
+      copyAddr.addEventListener('click', e => copyToClipboard(tpl.to, t('toastEmailCopied', { email: tpl.to }), e));
     }
 
     el.emailModal.classList.add('open');
@@ -1424,7 +1718,7 @@
       const c = v.contact || {};
       const hasEmail = Boolean(c.primaryEmail);
       const validity = window.AusbildungExtractor.checkVacancyValidity(v);
-      const pinColor = validity.isSuspicious ? '#DC2626' : (hasEmail ? '#0F766E' : '#1D4ED8');
+      const pinColor = validity.isSuspicious ? '#DC2626' : (hasEmail ? '#0F766E' : '#A855F7');
       const marker = L.circleMarker([lat, lng], {
         radius: hasEmail ? 10 : 8.5,
         fillColor: pinColor,
@@ -1442,7 +1736,7 @@
         <div class="map-popup-company">${escapeHtml(v.company)}${v.city ? ` · ${escapeHtml([v.plz, v.city].filter(Boolean).join(' '))}` : ''}</div>
         ${validity.isSuspicious ? `<div style="font-size:11.5px; font-weight:700; color:#B91C1C; background:#FEF2F2; border:1px solid #FECACA; border-radius:6px; padding:3px 7px; margin-bottom:6px;">${escapeHtml(t(validity.reasonKey, validity.reasonVars))}</div>` : ''}
         ${hasEmail ? `<div class="map-popup-email">${escapeHtml(c.primaryEmail)}</div>` : ''}
-        ${salaryText ? `<div style="font-size:12px; font-weight:700; color:#3730A3; margin-bottom:4px;">💶 ${escapeHtml(salaryText)}</div>` : ''}
+        ${salaryText ? `<div style="font-size:12px; font-weight:700; color:#7E22CE; margin-bottom:4px;">💶 ${escapeHtml(salaryText)}</div>` : ''}
         <div class="map-popup-actions">
           ${hasEmail ? `<button type="button" class="map-popup-btn primary js-map-bew">${escapeHtml(t('btnWriteBewerbung'))}</button>` : ''}
           <button type="button" class="map-popup-btn js-map-det">${escapeHtml(t('btnDetails'))}</button>
@@ -1534,7 +1828,7 @@
       el.themeToggleBtn.textContent = isDark ? t('themeLight') : t('themeDark');
     }
     if (el.themeColorMeta) {
-      el.themeColorMeta.setAttribute('content', isDark ? '#0B0E14' : '#1D4ED8');
+      el.themeColorMeta.setAttribute('content', isDark ? '#120D1D' : '#A855F7');
     }
     try { localStorage.setItem(STORAGE_THEME, isDark ? 'dark' : 'light'); } catch (e) {}
   }
@@ -1545,7 +1839,56 @@
     applyTheme(saved === 'dark' ? 'dark' : 'light');
   }
 
+  const MASCOT_SEQUENCE = [
+    { name: 'search', duration: 3800 },
+    { name: 'type', duration: 4200 },
+    { name: 'think', duration: 3800 }
+  ];
+  let mascotIndex = 0;
+  let mascotTimer = null;
+
+  function setMascotState(name) {
+    if (!el.heroMascotStage) return;
+    el.heroMascotStage.classList.remove('state-search', 'state-type', 'state-think');
+    el.heroMascotStage.classList.add(`state-${name}`);
+  }
+
+  function scheduleNextMascotStep() {
+    clearTimeout(mascotTimer);
+    const step = MASCOT_SEQUENCE[mascotIndex];
+    setMascotState(step.name);
+    mascotTimer = setTimeout(() => {
+      mascotIndex = (mascotIndex + 1) % MASCOT_SEQUENCE.length;
+      scheduleNextMascotStep();
+    }, step.duration);
+  }
+
+  function nudgeMascotState(name, holdMs) {
+    const idx = MASCOT_SEQUENCE.findIndex(s => s.name === name);
+    if (idx >= 0) mascotIndex = idx;
+    clearTimeout(mascotTimer);
+    setMascotState(name);
+    mascotTimer = setTimeout(() => {
+      mascotIndex = (mascotIndex + 1) % MASCOT_SEQUENCE.length;
+      scheduleNextMascotStep();
+    }, holdMs || 3800);
+  }
+
+  function initMascotAnimation() {
+    if (!el.heroMascotStage) return;
+    scheduleNextMascotStep();
+    el.heroMascotStage.addEventListener('click', e => {
+      mascotIndex = (mascotIndex + 1) % MASCOT_SEQUENCE.length;
+      scheduleNextMascotStep();
+      if (window.AusbildungFX) window.AusbildungFX.launchSparkles(e);
+    });
+  }
+
   function bindEvents() {
+    el.mainTabs.querySelectorAll('.main-tab').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
     el.langSwitch.querySelectorAll('.lang-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         if (!I) return;
@@ -1564,23 +1907,44 @@
 
     el.searchForm.addEventListener('submit', e => {
       e.preventDefault();
+      const typed = (el.wasInput.value || '').trim();
+      if (typed && typed.includes(',')) {
+        typed.split(',').map(s => s.trim()).filter(Boolean).forEach(p => {
+          if (state.selectedProfessions.length < 5 && !state.selectedProfessions.some(x => x.toLowerCase() === p.toLowerCase())) {
+            state.selectedProfessions.push(p);
+          }
+        });
+        el.wasInput.value = '';
+        if (wasAutocomplete) wasAutocomplete.updateClearBtn();
+      }
       state.showingSavedOnly = false;
       state.page = 1;
+      if (window.AusbildungStats) window.AusbildungStats.invalidate();
+      persistLastSearch();
+      renderSelectedProfessions();
       updateActiveProfessionChip();
       runSearch();
     });
 
     el.wasInput.addEventListener('input', () => {
+      nudgeMascotState('type', 3600);
       updateActiveProfessionChip();
       renderPortalsHub();
     });
-    el.woInput.addEventListener('input', renderPortalsHub);
+    el.woInput.addEventListener('input', () => {
+      nudgeMascotState('type', 3600);
+      if ((el.woInput.value || '').trim() && el.radiusSelect.value === '0') {
+        el.radiusSelect.value = '25';
+      } else if (!(el.woInput.value || '').trim()) {
+        el.radiusSelect.value = '0';
+      }
+      renderPortalsHub();
+    });
 
     el.openMapBtn.addEventListener('click', openMapModal);
 
     el.pageSizeSelect.addEventListener('change', () => {
-      const nextSize = Number(el.pageSizeSelect.value) || 20;
-      state.pageSize = nextSize;
+      state.pageSize = Number(el.pageSizeSelect.value) || 20;
       state.page = 1;
       runSearch();
     });
@@ -1633,6 +1997,7 @@
     });
 
     el.savedViewBtn.addEventListener('click', () => {
+      switchTab('search');
       state.showingSavedOnly = !state.showingSavedOnly;
       state.activeSource = 'all';
       renderAll();
@@ -1711,15 +2076,15 @@
     el.emailSubjectInput.addEventListener('input', updateMailtoHref);
     el.emailBodyTextarea.addEventListener('input', updateMailtoHref);
 
-    el.copyEmailFullBtn.addEventListener('click', () => {
+    el.copyEmailFullBtn.addEventListener('click', e => {
       const full = `Betreff: ${el.emailSubjectInput.value}\n\n${el.emailBodyTextarea.value}`;
-      copyToClipboard(full, t('toastTextCopied'));
+      copyToClipboard(full, t('toastTextCopied'), e);
     });
 
-    el.markAppliedFromModalBtn.addEventListener('click', () => {
+    el.markAppliedFromModalBtn.addEventListener('click', e => {
       if (state.currentEmailVacancy) {
         if (!state.appliedMap[state.currentEmailVacancy.id]) {
-          toggleApplied(state.currentEmailVacancy);
+          toggleApplied(state.currentEmailVacancy, e);
         }
         el.emailModal.classList.remove('open');
       }
@@ -1730,6 +2095,7 @@
     initTheme();
     initControls();
     bindEvents();
+    initMascotAnimation();
     await detectBackendMode();
     runSearch();
   }
